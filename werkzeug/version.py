@@ -3,7 +3,7 @@
 Setzt die Version und trägt alle Dateien aus kern/ und faecher/ in index.html und sw.js ein."""
 import glob,re,sys
 v=sys.argv[1]; assert re.fullmatch(r'\d+\.\d+\.\d+',v)
-css=['kern/kern.css']+sorted(glob.glob('faecher/*.css')); js=['kern/kern.js','kern/garage.js']+sorted(glob.glob('faecher/*.js'),key=lambda f:(f!='faecher/mathe.js',f))
+css=['kern/kern.css']+sorted(glob.glob('faecher/*.css')); js=['kern/kern.js','kern/garage.js','kern/duell.js']+sorted(glob.glob('faecher/*.js'),key=lambda f:(f!='faecher/mathe.js',f))
 def setz(f,muster,neu):
     s=open(f,encoding='utf-8').read(); s,n=re.subn(muster,lambda m:neu,s,count=1,flags=re.S); assert n==1,(f,muster); open(f,'w',encoding='utf-8').write(s)
 setz('kern/kern.js',r"const VERSION='[^']+'",f"const VERSION='{v}'")

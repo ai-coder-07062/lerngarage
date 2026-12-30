@@ -1,7 +1,7 @@
 'use strict';
 /* Lerngarage, gemeinsamer Kern: Speicher, Sterne, Garage, Rennen, Spielzeit, Elternbereich, Runden, Updates.
    Ein Fach steht in faecher/<name>.js und meldet sich mit fachNeu() an, siehe werkzeug/LIESMICH.md. */
-const VERSION='2.4.1';
+const VERSION='2.5.0';
 const $=s=>document.querySelector(s),app=$('#app');
 const zuf=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),aus=l=>l[zuf(0,l.length-1)];
 const misch=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=zuf(0,i);[l[i],l[j]]=[l[j],l[i]]}return l};
@@ -15,7 +15,7 @@ const fachAn=k=>!!(S.fan[k]??1),faecher=()=>Object.keys(FACH).filter(fachAn);
 const spieleVon=k=>Object.keys(FACH[k].spiele()).filter(x=>!FACH[k].spiele()[x][3]);
 
 /* ---------- Speicher (nur auf diesem Gerät). SP und vorhandene Felder nie ändern, sonst ist der Spielstand weg ---------- */
-const SP='zahlenstrasse',LEER=()=>Object.assign({ton:true,sterne:0,auto:0,zeit:null,bonus:{},sich:0,renn:null,tag:null,hat:[],klang:'',strecke:'std',kz:'',extra:0,ein:[],fan:{},autos:[0],tun:{},weg:0,stat:{}},...Object.values(FACH).map(f=>structuredClone(f.leer||{})));
+const SP='zahlenstrasse',LEER=()=>Object.assign({ton:true,sterne:0,auto:0,zeit:null,bonus:{},sich:0,renn:null,duell:null,tag:null,hat:[],klang:'',strecke:'std',kz:'',extra:0,ein:[],fan:{},autos:[0],tun:{},weg:0,stat:{}},...Object.values(FACH).map(f=>structuredClone(f.leer||{})));
 let S=LEER(),roh={};try{roh=JSON.parse(localStorage.getItem(SP)||'{}');S=Object.assign(S,roh)}catch(e){}
 // ganz alte Spielstände (vor 1.2.0) kannten keinen Kauf: damals freigeschaltete Autos bleiben
 if(!S.autos||!('autos'in roh))S.autos=roh.sterne&&!('autos'in roh)?[...Array(12).keys()].filter(i=>i<=roh.sterne/12):[0];
@@ -139,8 +139,9 @@ app.innerHTML=`<div class="zeile"><h1>Lerngarage</h1><span class="fuell"></span>
 <div class="fk">${faecher().map(k=>[k,FACH[k]]).map(([k,f])=>`<button data-f="${k}" class="${fzu(k)?'fertig':''}"><span class="sy">${f.symbol}</span><span><b>${f.titel}</b><small>${f.unter}</small><small class="z">${fzu(k)?'Für heute geschafft':`Heute noch ${fRest(k)} ${fRest(k)==1?'Minute':'Minuten'}`}</small></span></button>`).join('')}</div>
 <button class="spiel" id="g2" style="margin-top:12px;flex-direction:row;align-items:center;min-height:80px">${autoS(S.auto)}<span><b>Meine Garage</b><span>${n?`${stn(n)} für Autos und Tuning`:'Sammle Sterne für Autos und Tuning.'}</span></span></button>
 <button class="spiel" id="rn" style="margin-top:12px;flex-direction:row;align-items:center;min-height:80px"><svg viewBox="0 0 84 64" aria-hidden="true"><path d="M16 60V8" stroke="#1d2a3a" stroke-width="5" stroke-linecap="round"/><path d="M18 8h54v32H18z" fill="#fff" stroke="#1d2a3a" stroke-width="2"/>${[0,1,2].map(y=>[0,1,2,3,4].filter(x=>(x+y)%2==0).map(x=>`<path d="M${18+x*10.8} ${8+y*10.7}h10.800v10.700h-10.800z" fill="#1d2a3a"/>`).join('')).join('')}</svg><span><b>Autorennen</b><span>${rst().g?`${rst().g} von ${GEGNER.length} Gegnern besiegt`:`Fahr gegen ${GEGNER[0][0]}!`}</span></span></button>
+<button class="spiel" id="zw" style="margin-top:12px;flex-direction:row;align-items:center;min-height:80px"><svg viewBox="0 0 84 64" aria-hidden="true"><g transform="translate(22 0) scale(.75)">${autoG(dst().auto,false,{})}</g><g transform="translate(0 32) scale(.75)">${autoG(S.auto)}</g></svg><span><b>Zu zweit spielen</b><span>Fahrt oder rechnet gegeneinander!</span></span></button>
 <div class="zeile" style="margin-top:14px"><button class="klein" id="t" aria-pressed="${S.ton}">Ton ${S.ton?'an':'aus'}</button><span class="fuell"></span><button class="klein" id="ub">Update</button><span class="fuell"></span><button class="klein" id="e">Für Eltern</button></div><p class="leise" id="um" role="status" style="text-align:center;margin-top:8px">Version ${VERSION}</p>`;
-laufzeit();app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{fachseite(b.dataset.f);scrollTo(0,0)});$('#g').onclick=$('#g2').onclick=garage;$('#rn').onclick=()=>rennen();$('#e').onclick=()=>eltern();$('#ub').onclick=update;$('#t').onclick=()=>{S.ton=!S.ton;merk();start();tGut()}}
+laufzeit();app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{fachseite(b.dataset.f);scrollTo(0,0)});$('#g').onclick=$('#g2').onclick=garage;$('#rn').onclick=()=>rennen();$('#zw').onclick=()=>zuzweit();$('#e').onclick=()=>eltern();$('#ub').onclick=update;$('#t').onclick=()=>{S.ton=!S.ton;merk();start();tGut()}}
 function fachseite(k){if(neuDa)return neuLaden();if(zu())return sperre();if(!fachAn(k))return start();weg();setFach(k);if(fzu(k))return fachZu();const f=FACH[k];
 app.innerHTML=`<div class="zeile"><button class="klein" id="z" aria-label="Zurück zur Auswahl">←</button><h1 style="font-size:27px">${f.name}</h1><span class="fuell"></span>${sternKn()}</div>${f.szene()}${f.wahl?.()||''}
 <div class="spiele">${Object.entries(f.spiele()).map(([i,[b,t,svg,leer]])=>`<button class="spiel" data-s="${i}">${svg}<span><b>${b}</b><span>${t}</span>${leer?'':restT(i)}</span></button>`).join('')}</div>`;
@@ -176,34 +177,40 @@ const ga=([,f,c,,,t])=>[AUTOS.findIndex(a=>a[1]==f),{...t,lack:c}],gsvg=g=>{cons
 const schub=ps=>1.7+.05*Math.sqrt(ps),vmax=ps=>28+1.5*Math.sqrt(ps),WIND=.55;
 const sek=x=>x.toFixed(2).replace('.',',')+' s';
 function rennen(w){if(zu())return sperre();setFach('');const r=rst(),n=Math.min(r.g,GEGNER.length-1);w=w??n;const g=GEGNER[w],f=rfrei(),arm=guth()<STARTGELD;
- app.innerHTML=`<div class="zeile"><button class="klein" id="z" aria-label="Zurück">←</button><h1>Autorennen</h1><span class="fuell"></span><span class="klein stern" aria-label="${stn(guth())} Guthaben">${STERN}${guth()}</span></div>
-<div class="kasten vsk"><div>${autoS(S.auto)}<b>Du</b><span class="ps">${ps(S.auto)} PS</span></div><i>gegen</i><div>${gsvg(g)}<b>${g[0]}</b><span class="ps">${g[3]} PS</span></div></div>
+ app.innerHTML=`${rkopf('geg')}
+<div class="kasten vsk" style="margin:0"><div>${autoS(S.auto)}<b>Du</b><span class="ps">${ps(S.auto)} PS</span></div><i>gegen</i><div>${gsvg(g)}<b>${g[0]}</b><span class="ps">${g[3]} PS</span></div></div>
 <p style="text-align:center;margin:12px 0">Tippe so schnell du kannst aufs Gaspedal. Mehr PS geben bei jedem Tipp mehr Schub.</p>
 <button class="haupt" id="rs" style="width:100%" ${f<=0||arm?'disabled':''}>Rennen fahren für ${stn(STARTGELD)}</button>
 <p class="leise" style="text-align:center;margin-top:10px">${f<=0?`Für heute sind alle ${RTAG} Rennen gefahren. Morgen geht es weiter!`:arm?`Du brauchst ${stn(STARTGELD)} für den Start.`:`Heute noch ${f} Rennen${r.best?` · Bestzeit ${sek(r.best)}`:''}`}</p>
 <h2>Gegner</h2><div class="geg">${GEGNER.map((x,i)=>i<=r.g?`<button data-g="${i}" class="${i==w?'an':''}">${gsvg(x)}<span><b>${x[0]}</b><small>${x[3]} PS</small></span>${i<r.g?`<span class="po" aria-label="besiegt">${POKAL}</span>`:''}</button>`:`<button disabled>${autoS(ga(x)[0],true)}<span><b>Noch geheim</b><small>Besiege erst ${GEGNER[i-1]&&i-1<=r.g?GEGNER[i-1][0]:'die anderen'}</small></span></button>`).join('')}</div>`;
- scrollTo(0,0);$('#z').onclick=start;$('#rs').onclick=()=>fahren(w);app.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>rennen(+b.dataset.g))}
-function fahren(w){const g=GEGNER[w],meinPs=ps(S.auto),[gi,gt]=ga(g),st=S.strecke||'std',[hin1,vor1]=deko(st),K=n=>`<g transform="translate(${n} 14)"><path d="M0 84V66Q100 44 200 66T400 66V84Z" fill="var(--hueg)"/><g transform="translate(0 0)">${vor1}</g></g>`;
+ rbind();$('#rs').onclick=()=>fahren(w);app.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>rennen(+b.dataset.g))}
+// jedes Rennen und Duell kostet Startgeld und zählt für heute; Sterne gibt es dafür nie (Vorgabe)
+function gefahren(){const r=rst();if(r.d!=tagD()){r.d=tagD();r.n=0}r.n++;S.weg=(S.weg||0)+STARTGELD}
+const kannR=()=>rfrei()>0&&guth()>=STARTGELD;
+// co = Gegner aus einem Renncode (duell.js): beide mit seinen PS, ändert weder Gegnerliste noch Bestzeit
+function fahren(w,co){const g=co?['Dein Gegner','','',co.ps,tempoFuer(co.t,co.ps)]:GEGNER[w],meinPs=co?co.ps:ps(S.auto),[gi,gt]=co?[co.auto,{}]:ga(g),st=S.strecke||'std',[hin1,vor1]=deko(st),K=n=>`<g transform="translate(${n} 14)"><path d="M0 84V66Q100 44 200 66T400 66V84Z" fill="var(--hueg)"/><g transform="translate(0 0)">${vor1}</g></g>`;
  app.innerHTML=`<div class="zeile"><button class="klein" id="z" aria-label="Rennen verlassen">✕</button><div class="fort"><i id="fg"></i><i id="fi"></i></div><b id="kmh" class="km">0 km/h</b></div>
 <div class="buehne rbb"><svg id="rb" viewBox="0 0 400 250" role="img" aria-label="Rennstrecke"><g transform="translate(0 14)">${hin1}</g><g id="hg">${K(0)}${K(400)}</g><path d="M0 98H400V250H0Z" fill="var(--bod)"/><path d="M0 104H400V236H0Z" fill="var(--str)"/><path d="M0 104H400M0 236H400" stroke="#fff" stroke-width="4"/><g id="sl"><path d="M0 170H480" stroke="#fff" stroke-width="4" stroke-dasharray="24 16"/></g><g id="zl"><path d="M0 104h20v132H0z" fill="#fff"/>${Array.from({length:12},(_,i)=>`<path d="M${i%2*10} ${104+i*11}h10v11h-10z" fill="#1d2a3a"/>`).join('')}</g><g id="ca"><g transform="translate(0 112) scale(1.150)">${autoG(gi,false,gt)}</g></g><g transform="translate(64 176) scale(1.150)">${autoG(S.auto)}</g><text id="pf" y="142" font-size="17" font-weight="800" fill="#fff"></text><text id="cd" x="200" y="150" text-anchor="middle" font-size="76" font-weight="800" fill="#ffc72e" stroke="#1d2a3a" stroke-width="7" paint-order="stroke"></text></svg></div>
 <p id="rm" role="status" style="text-align:center;font-weight:700;font-size:19px;margin:12px 0;min-height:27px">Gleich geht es los!</p>
 <div class="unten"><button id="pe" class="pedal" aria-label="Gaspedal"><svg viewBox="0 0 90 110" aria-hidden="true"><rect x="16" y="6" width="58" height="96" rx="12" fill="#2a2f38"/><path d="M28 24h34M28 40h34M28 56h34M28 72h34M28 88h34" stroke="#8d99a6" stroke-width="7" stroke-linecap="round"/></svg><b>GAS</b></button></div>`;
  scrollTo(0,0);const rb=$('#rb'),el={hg:$('#hg'),sl:$('#sl'),zl:$('#zl'),ca:$('#ca'),pf:$('#pf'),cd:$('#cd'),fi:$('#fi'),fg:$('#fg'),km:$('#kmh'),pe:$('#pe'),rm:$('#rm')};
- const da=()=>document.contains(rb),form=.97+Math.random()*.06,ph=Math.random()*6;let a=0,v=0,b=0,u=0,t=0,tm=0,tg=0,lauf=false,aus=false,alt=0,letzt=0,taps=0;
+ const da=()=>document.contains(rb),form=co?1:.97+Math.random()*.06,wackel=co?0:.12,ph=Math.random()*6;let a=0,v=0,b=0,u=0,t=0,tm=0,tg=0,sieg=null,rueck=0,lauf=false,aus=false,alt=0,letzt=0,taps=0;
  const mal=()=>{const d=(b-a)*12,x=64+d;el.hg.setAttribute('transform',`translate(${-(a*3%400)} 0)`);el.sl.setAttribute('transform',`translate(${-(a*12%40)} 0)`);el.zl.setAttribute('transform',`translate(${156+(LANG-a)*12} 0)`);el.ca.setAttribute('transform',`translate(${Math.max(-140,Math.min(460,x))} 0)`);
   const m=Math.abs(Math.round(b-a));if(x>390){el.pf.setAttribute('x',392);el.pf.setAttribute('text-anchor','end');el.pf.textContent=`${m} m vor dir ▶`}else if(x<-92){el.pf.setAttribute('x',8);el.pf.setAttribute('text-anchor','start');el.pf.textContent=`◀ ${m} m hinter dir`}else el.pf.textContent='';
   el.fi.style.left=Math.min(100,a/LANG*100)+'%';el.fg.style.left=Math.min(100,b/LANG*100)+'%';el.km.textContent=Math.round(v*8)+' km/h'};
  const gas=()=>{const j=performance.now();el.pe.classList.add('dr');setTimeout(()=>el.pe.classList.remove('dr'),90);if(!lauf||j-letzt<85)return;letzt=j;taps++;const p=schub(meinPs);v+=p*(1-v/vmax(meinPs));if(taps%2)ton([[70+v*7,0,.08,'sawtooth']])};
  el.pe.onpointerdown=e=>{e.preventDefault();gas()};document.onkeydown=e=>{if((e.key==' '||e.key=='Enter')&&!e.repeat){e.preventDefault();gas()}};
- const schritt=dt=>{t+=dt;const f=tm?1.6:WIND;v=Math.max(0,v-v*f*dt);a+=v*dt;if(!tg){const q=g[4]*form*(1+.12*Math.sin(t*1.7+ph));u+=(schub(g[3])*q*(1-u/vmax(g[3]))-WIND*u)*dt}else u-=u*1.6*dt;b+=u*dt;if(!tm&&a>=LANG)tm=t;if(!tg&&b>=LANG)tg=t};
+ const schritt=dt=>{t+=dt;const f=tm?1.6:WIND;v=Math.max(0,v-v*f*dt);a+=v*dt;if(!tg){const q=g[4]*form*(1+wackel*Math.sin(t*1.7+ph));u+=(schub(g[3])*q*(1-u/vmax(g[3]))-WIND*u)*dt}else u-=u*1.6*dt;b+=u*dt;if(!tm&&a>=LANG)tm=t;if(!tg&&b>=LANG){tg=t;rueck=Math.max(1,Math.round(LANG-a))}};
  const bild=z=>{if(!da()||aus)return;let dt=Math.min(.05,(z-alt)/1000);alt=z;while(dt>0){schritt(Math.min(dt,1/120));dt-=1/120}mal();
-  if((tm||tg)&&lauf){lauf=false;const sieg=tm&&!tg||tm&&tm<=tg;el.rm.textContent=sieg?'Du bist zuerst im Ziel!':`${g[0]} ist zuerst im Ziel!`;setTimeout(()=>{if(da()){aus=true;fertig(sieg)}},1500)}requestAnimationFrame(bild)};
- const fertig=sieg=>{document.onkeydown=null;const r=rst(),neu=sieg&&w==r.g,rek=sieg&&(!r.best||tm<r.best);if(neu)r.g++;if(rek)r.best=tm;merk();sieg?tFest():tAch();const mehr=rfrei()>0&&guth()>=STARTGELD,n2=neu&&w+1<GEGNER.length;
-  app.innerHTML=`<div class="ende"><p class="gr" style="font-size:46px">${sieg?'Gewonnen!':'Knapp daneben!'}</p>${sieg?`<div class="gp">${POKAL}</div>`:autoS(S.auto,false,'a')}<p style="font-size:20px">${sieg?`Du warst nach ${sek(tm)} im Ziel, vor ${g[0]}.${rek?' Neue Bestzeit!':''}`:`${g[0]} war ${Math.max(1,Math.round(b-a))} Meter schneller. Tippe schneller oder hol dir mehr PS.`}</p>${neu?`<p style="margin-top:10px;font-weight:700">${n2?`Neuer Gegner: ${GEGNER[w+1][0]}!`:'Du hast alle Gegner besiegt. Du bist der Champion!'}</p>`:''}
+  // wer verliert, fährt noch ins Ziel (für den Renncode); nach 3 Sekunden ohne Tipp ist Schluss
+  if((tm||tg)&&lauf){if(sieg===null){sieg=co?!!tm&&tm<=co.t:!!tm&&(!tg||tm<=tg);el.rm.textContent=sieg?'Du bist zuerst im Ziel!':`${g[0]} ist zuerst im Ziel!${tm?'':' Fahr noch weiter!'}`;if(!tm)letzt=performance.now()}
+   if(tm||t>80||performance.now()-letzt>3000){lauf=false;setTimeout(()=>{if(da()){aus=true;fertig()}},1500)}}requestAnimationFrame(bild)};
+ const fertig=()=>{document.onkeydown=null;const r=rst(),neu=!co&&sieg&&w==r.g,rek=!co&&sieg&&(!r.best||tm<r.best);if(neu)r.g++;if(rek)r.best=tm;merk();sieg?tFest():tAch();const mehr=kannR(),n2=neu&&w+1<GEGNER.length;
+  app.innerHTML=`<div class="ende"><p class="gr" style="font-size:46px">${sieg?'Gewonnen!':'Knapp daneben!'}</p>${sieg?`<div class="gp">${POKAL}</div>`:autoS(S.auto,false,'a')}<p style="font-size:20px">${co?`Du: ${tm?sek(tm):'nicht im Ziel'}<br>Dein Gegner: ${sek(co.t)}`:sieg?`Du warst nach ${sek(tm)} im Ziel, vor ${g[0]}.${rek?' Neue Bestzeit!':''}`:`${g[0]} war ${rueck} Meter schneller. Tippe schneller oder hol dir mehr PS.`}</p>${neu?`<p style="margin-top:10px;font-weight:700">${n2?`Neuer Gegner: ${GEGNER[w+1][0]}!`:'Du hast alle Gegner besiegt. Du bist der Champion!'}</p>`:''}${codeK(tm,S.auto,meinPs)}
 <div class="reihe"><button class="haupt" id="n">${n2?'Zum nächsten Gegner':mehr?'Noch ein Rennen':'Zurück'}</button><button class="klein" id="ga" style="min-height:60px;font-size:20px">Garage</button></div></div>`;
-  $('#n').onclick=()=>rennen(n2?w+1:w);$('#ga').onclick=garage};
- $('#z').onclick=()=>{aus=true;document.onkeydown=null;rennen(w)};mal();
- let c=3;const zeig=()=>{if(!da()||aus)return;if(c>0){el.cd.textContent=c;ton([[440,0,.18]]);c--;setTimeout(zeig,800)}else{const r=rst();if(r.d!=tagD()){r.d=tagD();r.n=0}r.n++;S.weg=(S.weg||0)+STARTGELD;merk();el.cd.textContent='LOS!';el.rm.textContent='Tipp, tipp, tipp!';ton([[880,0,.45]]);lauf=true;alt=performance.now();requestAnimationFrame(bild);setTimeout(()=>el.cd.textContent='',700)}};setTimeout(zeig,600)}
+  $('#n').onclick=()=>co?mehr?fahren(w,co):mitCode():rennen(n2?w+1:w);$('#ga').onclick=garage};
+ $('#z').onclick=()=>{aus=true;document.onkeydown=null;co?mitCode(co.code):rennen(w)};mal();
+ let c=3;const zeig=()=>{if(!da()||aus)return;if(c>0){el.cd.textContent=c;ton([[440,0,.18]]);c--;setTimeout(zeig,800)}else{gefahren();merk();el.cd.textContent='LOS!';el.rm.textContent='Tipp, tipp, tipp!';ton([[880,0,.45]]);lauf=true;alt=performance.now();requestAnimationFrame(bild);setTimeout(()=>el.cd.textContent='',700)}};setTimeout(zeig,600)}
 
 /* ---------- Spielstand als Datei sichern und wiederherstellen (S.sich = Zeitpunkt der letzten Sicherung) ---------- */
 const wann=t=>new Date(t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}),kurz=(x=S)=>`${stn(x.sterne+(x.extra||0)-(x.weg||0))}, ${x.autos.length} ${x.autos.length==1?'Auto':'Autos'}`;
