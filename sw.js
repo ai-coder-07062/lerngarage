@@ -1,5 +1,5 @@
 // Bei jeder Änderung am Spiel die Version erhöhen, sonst bleibt der alte Stand auf dem Gerät.
-const V='zahlenstrasse-2.6.0';
+const V='zahlenstrasse-2.7.0';
 const D=['index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'kern/kern.css', 'faecher/deutsch.css', 'faecher/englisch.css', 'ton/liste.js', 'kern/kern.js', 'kern/garage.js', 'kern/duell.js', 'faecher/mathe.js', 'faecher/deutsch.js', 'faecher/englisch.js'];
 // Aufnahmen: der Name enthält eine Prüfsumme, unveränderte Dateien kommen aus dem alten Speicher statt aus dem Netz
 const T=['ton/de-67ffaf54.bin', 'ton/en-2ac08186.bin'];

@@ -99,7 +99,7 @@ p{margin:0}
 .pedal{width:100%;min-height:170px;border-radius:26px;background:var(--gelb);box-shadow:0 8px 0 #cf9800;display:flex;align-items:center;justify-content:center;gap:22px;touch-action:none;-webkit-touch-callout:none}.pedal svg{height:128px;pointer-events:none}.pedal b{font-size:42px;pointer-events:none}.pedal.dr{transform:translateY(6px);box-shadow:0 2px 0 #cf9800;background:#ffb800}
 @media(max-height:640px){.pedal{min-height:120px}.pedal svg{height:88px}}
 .rbb{margin:12px auto 0;width:100%;max-width:max(300px,calc((100dvh - 372px)*1.6))}
-#dv .pkt{-webkit-text-security:disc;letter-spacing:4px}
+.pkt{-webkit-text-security:disc;letter-spacing:4px}
 .bon{display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;background:#fff3cf;border-radius:14px;padding:10px 14px;font-weight:700;margin-bottom:12px;font-size:16px;line-height:1.3}.bon svg{width:24px;flex:none}.ico{margin:20px 0 14px}.ico svg{width:128px;border-radius:28px;display:block;margin:0 auto 8px;box-shadow:0 6px 16px #1d2a3a40}.ico b{font-size:20px}
 .ek:disabled{background:#e3e8ec;color:var(--leise);cursor:default}
 :root{--lz:calc(26px + env(safe-area-inset-top))}

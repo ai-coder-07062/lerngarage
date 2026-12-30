@@ -1,7 +1,7 @@
 'use strict';
 /* Lerngarage, gemeinsamer Kern: Speicher, Sterne, Garage, Rennen, Spielzeit, Elternbereich, Runden, Updates.
    Ein Fach steht in faecher/<name>.js und meldet sich mit fachNeu() an, siehe werkzeug/LIESMICH.md. */
-const VERSION='2.6.0';
+const VERSION='2.7.0';
 const $=s=>document.querySelector(s),app=$('#app');
 const zuf=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),aus=l=>l[zuf(0,l.length-1)];
 const misch=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=zuf(0,i);[l[i],l[j]]=[l[j],l[i]]}return l};
@@ -15,7 +15,7 @@ const fachAn=k=>!!(S.fan[k]??1),faecher=()=>Object.keys(FACH).filter(fachAn);
 const spieleVon=k=>Object.keys(FACH[k].spiele()).filter(x=>!FACH[k].spiele()[x][3]);
 
 /* ---------- Speicher (nur auf diesem Gerät). SP und vorhandene Felder nie ändern, sonst ist der Spielstand weg ---------- */
-const SP='zahlenstrasse',LEER=()=>Object.assign({ton:true,sterne:0,auto:0,zeit:null,bonus:{},sich:0,renn:null,duell:null,tag:null,hat:[],klang:'',strecke:'std',kz:'',extra:0,ein:[],fan:{},autos:[0],tun:{},weg:0,stat:{}},...Object.values(FACH).map(f=>structuredClone(f.leer||{})));
+const SP='zahlenstrasse',LEER=()=>Object.assign({ton:true,sterne:0,auto:0,zeit:null,bonus:{},sich:0,renn:null,duell:null,pin:'',pinf:null,prot:[],tag:null,hat:[],klang:'',strecke:'std',kz:'',extra:0,ein:[],fan:{},autos:[0],tun:{},weg:0,stat:{}},...Object.values(FACH).map(f=>structuredClone(f.leer||{})));
 let S=LEER(),roh={};try{roh=JSON.parse(localStorage.getItem(SP)||'{}');S=Object.assign(S,roh)}catch(e){}
 // ganz alte Spielstände (vor 1.2.0) kannten keinen Kauf: damals freigeschaltete Autos bleiben
 if(!S.autos||!('autos'in roh))S.autos=roh.sterne&&!('autos'in roh)?[...Array(12).keys()].filter(i=>i<=roh.sterne/12):[0];
@@ -107,9 +107,9 @@ function einloesen(rueck){const e=$('#el');if(!e)return;const l=S.ein;
  if($('#er'))$('#er').onclick=()=>{const x=S.ein.pop();S.weg-=x.n;merk();einloesen();$('#em').textContent='Rückgängig gemacht.'}}
 const pruefz=s=>{let x=2166136261;for(const c of 'werkstatt'+s)x=Math.imul(x^c.charCodeAt(0),16777619);return x>>>0};
 function versteckt(){let n=0;$('#ve').onclick=()=>{if(++n<7||$('#dv'))return;$('#ve').insertAdjacentHTML('afterend','<div class="kasten" id="dv"><label>Code<input id="dc" class="pkt" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false"></label><label>Sterne<input id="dn" inputmode="numeric" maxlength="4" autocomplete="off"></label><div class="zeile" style="margin-top:12px;flex-wrap:wrap"><button class="klein ek" id="db">Sterne gutschreiben</button><button class="klein ek" id="dz">'+FREI+' Minuten freischalten</button><button class="klein ek" id="dr">'+RTAG+' Rennen freischalten</button><span id="dm" role="status"></span></div></div>');
- $('#dr').onclick=()=>{const ok=pruefz($('#dc').value.trim())==CODE;$('#dc').value='';if(!ok)return $('#dm').textContent='Der Code stimmt nicht.';rplus().n+=RTAG;merk();rennplus();$('#dm').textContent=`Freigeschaltet, heute noch ${rfrei()} Rennen.`};
- $('#dz').onclick=()=>{const ok=pruefz($('#dc').value.trim())==CODE;$('#dc').value='';if(!ok)return $('#dm').textContent='Der Code stimmt nicht.';heuteZ().x=(S.zeit.x||0)+FREI;merk();spielzeit();$('#dm').textContent=`Freigeschaltet, heute bis ${limit()} Minuten.`};
- $('#db').onclick=()=>{const a=zahl($('#dn').value);if(pruefz($('#dc').value.trim())!=CODE)return $('#dc').value='',$('#dm').textContent='Der Code stimmt nicht.';if(!a)return $('#dm').textContent='Bitte eine Zahl eintragen.';S.extra=(S.extra||0)+a;merk();$('#dn').value=$('#dc').value='';einloesen();$('#dm').textContent=`${stn(a)} dazu, jetzt ${guth()}.`}}}
+ $('#dr').onclick=()=>{const ok=pruefz($('#dc').value.trim())==CODE;$('#dc').value='';if(!ok)return $('#dm').textContent='Der Code stimmt nicht.';rplus().n+=RTAG;protokoll(`Entwicklermenü: ${RTAG} Rennen`);rennplus();zugang();$('#dm').textContent=`Freigeschaltet, heute noch ${rfrei()} Rennen.`};
+ $('#dz').onclick=()=>{const ok=pruefz($('#dc').value.trim())==CODE;$('#dc').value='';if(!ok)return $('#dm').textContent='Der Code stimmt nicht.';heuteZ().x=(S.zeit.x||0)+FREI;protokoll(`Entwicklermenü: ${FREI} Minuten`);spielzeit();zugang();$('#dm').textContent=`Freigeschaltet, heute bis ${limit()} Minuten.`};
+ $('#db').onclick=()=>{const a=zahl($('#dn').value);if(pruefz($('#dc').value.trim())!=CODE)return $('#dc').value='',$('#dm').textContent='Der Code stimmt nicht.';if(!a)return $('#dm').textContent='Bitte eine Zahl eintragen.';S.extra=(S.extra||0)+a;protokoll(`Entwicklermenü: ${stn(a)}`);zugang();$('#dn').value=$('#dc').value='';einloesen();$('#dm').textContent=`${stn(a)} dazu, jetzt ${guth()}.`}}}
 const CODE=3871442041;
 
 /* ---------- Runde: 8 Aufgaben, was nicht gleich klappt, kommt am Ende noch einmal ---------- */
@@ -197,14 +197,14 @@ function laufzeit(){const l=limit(),g=Math.min(min(),l),r=(fach?1-fSek(fach)/60/
 $('#lz span').textContent=fach?`${FACH[fach].titel}: ${fMin(fach)} von ${flimit()} · Heute: ${g} von ${l} Minuten`:`Heute gespielt: ${g} von ${l} Minuten`}
 function sperre(){weg();setFach('');laufzeit();app.innerHTML=`<div class="ende sperre"><p class="gr" style="font-size:40px">Für heute geschafft!</p><p style="font-size:20px;margin-top:12px">Du hast heute ${min()} Minuten gespielt, stark! Morgen geht es weiter.</p>${autoS(S.auto,false,'a')}${kzH(meinKz())}<div class="reihe"><button class="klein" id="wt" style="min-height:56px">Für Eltern</button></div></div>`;scrollTo(0,0);$('#wt').onclick=()=>eltern()}
 function spielzeit(){laufzeit();const e=$('#sz');if(!e)return;const z=heuteZ();e.innerHTML=`<div class="bal"><span>Heute gespielt</span><span>${min()} von ${limit()} Minuten</span></div>${Object.entries(FACH).filter(([k])=>fachAn(k)||fMin(k)).map(([k,f])=>`<div class="bal"><span>${f.titel}</span><span>${fMin(k)} von ${flimit()} Minuten</span></div>`).join('')}<button class="klein ek" id="zf" style="margin-top:10px" ${z.e?'disabled':''}>${FREI} Minuten freischalten</button><p class="leise" style="margin-top:8px">${z.e?'Für heute schon freigeschaltet. Morgen geht es wieder.':`Das geht einmal am Tag und verteilt sich auf die eingeschalteten Fächer, je Fach ${teil(FREI)} Minuten mehr.`}</p>`;
- $('#zf').onclick=()=>{const z=heuteZ();if(z.e)return;z.e=1;z.x=(z.x||0)+FREI;merk();spielzeit()}}
+ $('#zf').onclick=()=>{const z=heuteZ();if(z.e)return;z.e=1;z.x=(z.x||0)+FREI;protokoll(`${FREI} Minuten freigeschaltet`);spielzeit();zugang()}}
 
 /* ---------- Autorennen: Gas geben durch schnelles Antippen des Pedals ---------- */
 const STARTGELD=5,RTAG=10,LANG=220,GEGNER=[['Oma Elke','klein','#0f94a0',75,4.1,{}],['Oma Erika','limo','#ffc72e',130,5,{felgen:1}],['Tante Miri','kombi','#d6458b',220,5.7,{felgen:1,streifen:1,spoiler:1}],['Opa Günther','sport','#7a4bb5',380,6.8,{felgen:1,streifen:1,licht:1,turbo1:1}],['Opa Helmut','renn','#2a2f38',700,8.2,{felgen:1,streifen:1,licht:1,turbo1:1,turbo2:1,turbo3:1}]];
 const rst=()=>{const r=S.renn||(S.renn={g:0,best:0,d:'',n:0});r.g=Math.min(r.g,GEGNER.length);return r},rplus=()=>{const r=rst();return r.plus?.d==tagD()?r.plus:r.plus={d:tagD(),n:0,e:0}},rtag=()=>RTAG+rplus().n,rfrei=()=>rtag()-(rst().d==tagD()?rst().n:0);
 // Eltern: einmal am Tag RTAG Rennen mehr, im Entwicklermenü beliebig oft
 function rennplus(){const e=$('#rz');if(!e)return;const p=rplus();e.innerHTML=`<div class="bal"><span>Heute gefahren</span><span>${rtag()-rfrei()} von ${rtag()} Rennen</span></div><button class="klein ek" id="rf" style="margin-top:10px" ${p.e?'disabled':''}>${RTAG} Rennen freischalten</button><p class="leise" style="margin-top:8px">${p.e?'Für heute schon freigeschaltet. Morgen geht es wieder.':'Das geht einmal am Tag. Startgeld und Spielzeit gelten weiter.'}</p>`;
- $('#rf').onclick=()=>{const p=rplus();if(p.e)return;p.e=1;p.n+=RTAG;merk();rennplus()}}
+ $('#rf').onclick=()=>{const p=rplus();if(p.e)return;p.e=1;p.n+=RTAG;protokoll(`${RTAG} Rennen freigeschaltet`);rennplus();zugang()}}
 const POKAL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v7a5 5 0 0 1-10 0z" fill="#ffc72e" stroke="#a87700" stroke-width="1.500"/><path d="M7 5H3.500q0 5 4 5.500M17 5h3.500q0 5-4 5.500" fill="none" stroke="#a87700" stroke-width="1.500"/><path d="M11 15h2v3h3v3H8v-3h3z" fill="#a87700"/></svg>';
 const ga=([,f,c,,,t])=>[AUTOS.findIndex(a=>a[1]==f),{...t,lack:c}],gsvg=g=>{const[i,t]=ga(g);return autoS(i,false,'',t)};
 // Fahrphysik für beide gleich: jeder Tipp schiebt, der Fahrtwind bremst, PS geben mehr Schub und Höchsttempo
@@ -259,7 +259,7 @@ function sicherung(text='',vorher){const e=$('#si');if(!e)return;const alt=S.sic
  const m=t=>$('#sich-m').textContent=t;m(text);
  if(vorher){$('#sich-x').innerHTML='<button class="tipp" id="sich-u">Rückgängig</button>';$('#sich-u').onclick=()=>{S=vorher;merk();strecke();laufzeit();elternB();sicherung('Der vorherige Stand ist wieder da.');$('#si').scrollIntoView({block:'center'})}}
  $('#sich-b').onclick=async()=>{const t=Date.now(),d=new Date(t),z=n=>String(n).padStart(2,'0'),name=`Lerngarage_${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}.txt`;
-  const dat=new File([JSON.stringify({app:'Lerngarage',v:VERSION,d:t,s:{...S,sich:t}})],name,{type:'text/plain'});
+  const dat=new File([JSON.stringify({app:'Lerngarage',v:VERSION,d:t,s:{...S,sich:t,pin:'',pinf:null,prot:[]}})],name,{type:'text/plain'});
   try{if(navigator.canShare?.({files:[dat]}))await navigator.share({files:[dat]});else{const a=document.createElement('a');a.href=URL.createObjectURL(dat);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}}
   catch(x){if($('#sich-m'))m(x?.name=='AbortError'?'Abgebrochen, es wurde nichts gesichert.':'Das Sichern hat nicht geklappt. Bitte noch einmal versuchen.');return}
   S.sich=t;merk();sicherung(`Übergeben als ${name}. Schau kurz nach, ob die Datei wirklich dort liegt.`)};
@@ -267,12 +267,32 @@ function sicherung(text='',vorher){const e=$('#si');if(!e)return;const alt=S.sic
  $('#sich-f').onchange=async()=>{const f=$('#sich-f').files[0];$('#sich-f').value='';$('#sich-x').innerHTML='';if(!f)return;let n;try{if(f.size>1e6)throw'Das ist keine Sicherung der Lerngarage.';n=pruefSich(await f.text())}catch(x){if($('#sich-m'))m(typeof x=='string'?x:'Die Datei lässt sich nicht lesen.');return}
   if(!$('#sich-x'))return;m('');$('#sich-x').innerHTML=`<p>Sicherung vom <b>${wann(n.d)}</b>: ${kurz(n.s)}.<br>Sie ersetzt den jetzigen Stand mit ${kurz()}.</p><div class="zeile" style="flex-wrap:wrap;margin-top:12px"><button class="klein ek" id="sich-j">Diesen Stand übernehmen</button><button class="klein" id="sich-n">Abbrechen</button></div>`;
   $('#sich-n').onclick=()=>sicherung('Abgebrochen, es wurde nichts geändert.');
-  $('#sich-j').onclick=()=>{const v=structuredClone(S);S=n.s;S.sich=n.d;S.zeit=v.zeit;merk();strecke();laufzeit();elternB();sicherung('Der Spielstand ist wiederhergestellt.',v);$('#si').scrollIntoView({block:'center'})}}}
+  $('#sich-j').onclick=()=>{const v=structuredClone(S);S=n.s;S.sich=n.d;S.zeit=v.zeit;S.pin=v.pin;S.pinf=v.pinf;S.prot=v.prot;merk();strecke();laufzeit();elternB();sicherung('Der Spielstand ist wiederhergestellt.',v);$('#si').scrollIntoView({block:'center'})}}}
 
 /* ---------- Rechenaufgabe vor dem Elternbereich, bei jedem Öffnen und nach jedem Fehler neu ---------- */
-function eltern(hin){const a=zuf(11,19),c=zuf(11,99),plus=zuf(0,1),z=a*a+(plus?c:-c);
+/* Eltern-Code: S.pin (nur Prüfzahl), S.pinf {n Fehlversuche, bis gesperrt}, S.prot Protokoll. Bleibt beim Löschen und Wiederherstellen, steht nie in der Sicherung.
+   Solange keiner festgelegt ist, kommt die Rechenaufgabe und danach die Frage nach einem Code. Der Entwickler-Code öffnet immer */
+const protokoll=x=>{S.prot=[...S.prot,{t:Date.now(),x}].slice(-40);merk()},PMAX=3600e3;
+const pinRest=()=>Math.max(0,Math.min(PMAX,(S.pinf?.bis||0)-Date.now()));
+function elternAuf(hin,wie='Geöffnet'){S.pinf=null;protokoll(wie);elternB(hin)}
+function pinFrage(hin){weg();setFach('');laufzeit();const r=pinRest();
+ app.innerHTML=`<div class="zeile"><button class="klein" id="z" aria-label="Zurück">←</button><h1>Nur für Eltern</h1></div><form class="kasten" id="gf" style="text-align:center">${r?`<p style="font-size:20px;font-weight:700">Zu viele falsche Versuche</p><p id="pr" style="margin-top:10px">Neuer Versuch in ${Math.ceil(r/60000)} Min.</p>`:`<p>${hin?'Hier stellt ein Erwachsener deine Wörter ein. ':''}Bitte den Eltern-Code eingeben:</p><input id="gi" class="gi pkt" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="Eltern-Code"><button class="haupt" style="margin-top:14px">Öffnen</button><p id="gm" role="status" style="min-height:28px;margin-top:12px;font-weight:600"></p>`}</form>`;
+ $('#z').onclick=start;scrollTo(0,0);const f=$('#gf');
+ f.onsubmit=e=>{e.preventDefault();if(pinRest())return pinFrage(hin);const v=$('#gi')?.value.trim();if(!v)return;if(pinZ(v)==S.pin)return elternAuf(hin);if(pruefz(v)==CODE)return elternAuf(hin,'Mit Entwickler-Code geöffnet');
+  const n=(S.pinf?.n||0)+1,p=n<3?0:Math.min(PMAX,300e3*2**(n-3));S.pinf={n,bis:p?Date.now()+p:0};protokoll(p?`Falscher Code, ${p/60000} Minuten gesperrt`:'Falscher Code');tAch();pinFrage(hin);if(!p)$('#gm').textContent=`Das stimmt nicht. Noch ${3-n} ${n==2?'Versuch':'Versuche'}.`};
+ if(r){const u=setInterval(()=>{if(!document.contains(f))return clearInterval(u);const q=pinRest();if(!q){clearInterval(u);pinFrage(hin)}else $('#pr').textContent=`Neuer Versuch in ${Math.ceil(q/60000)} Min.`},5000)}}
+const pinZ=v=>'p'+pruefz('eltern'+v);
+// Formular zum Festlegen in e; fertig(true) nach dem Speichern, fertig(false) beim Abbrechen
+function pinNeu(e,fertig,ab){e.innerHTML=`<label class="kzf">Neuer Code, 4 bis 8 Ziffern<input id="p1" class="pkt" inputmode="numeric" maxlength="8" autocomplete="off"></label><label class="kzf">Noch einmal<input id="p2" class="pkt" inputmode="numeric" maxlength="8" autocomplete="off"></label><div class="zeile" style="flex-wrap:wrap;margin-top:12px"><button type="button" class="klein ek" id="pj">Code festlegen</button><button type="button" class="klein" id="ps">${ab}</button></div><p id="pm" role="status" style="margin-top:10px;font-weight:600"></p>`;
+ $('#ps').onclick=()=>fertig(false);$('#pj').onclick=()=>{const a=$('#p1').value.trim(),m=t=>$('#pm').textContent=t;if(!/^\d{4,8}$/.test(a))return m('Bitte 4 bis 8 Ziffern eingeben.');if(/^(\d)\1+$/.test(a)||'0123456789876543210'.includes(a))return m('Der Code ist zu leicht zu erraten.');if(a!=$('#p2').value.trim())return m('Die beiden Eingaben sind verschieden.');S.pin=pinZ(a);S.pinf=null;protokoll('Code festgelegt');fertig(true)}}
+function pinErst(hin){app.innerHTML=kopf('Eltern-Code')+'<div class="kasten"><p>Lege einen Code fest. Ab dann öffnet nur noch er diesen Bereich, die Rechenaufgabe entfällt. Nimm keinen Geburtstag.</p><div id="pf" style="margin-top:10px"></div></div>';$('#z').onclick=start;scrollTo(0,0);pinNeu($('#pf'),()=>elternAuf(hin),'Später')}
+function zugang(sag=''){const e=$('#pz');if(!e)return;e.innerHTML=`<div class="zeile" style="flex-wrap:wrap"><button class="klein ek" id="pa">${S.pin?'Code ändern':'Code festlegen'}</button><span role="status">${sag}</span></div>${S.pin?'':'<p class="leise" style="margin-top:8px">Noch schützt nur eine Rechenaufgabe diesen Bereich.</p>'}<div style="margin-top:12px">${S.prot.slice(-12).reverse().map(x=>`<div class="bal"><span>${esc(x.x)}</span><span style="font-weight:400">${wann(x.t)}</span></div>`).join('')}</div>`;
+ $('#pa').onclick=()=>pinNeu(e,ok=>zugang(ok?'Code gespeichert.':''),'Abbrechen')}
+// nach 2 Minuten ohne Eingabe schließt der Elternbereich, auch wenn die App solange im Hintergrund war
+const elternZu=()=>{if(($('#sz')||$('#pf'))&&Date.now()-aktiv>120000)start()};setInterval(elternZu,5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)elternZu()});for(const x of['input','scroll'])document.addEventListener(x,()=>{if(Date.now()-aktiv<120000)aktiv=Date.now()},true);
+function eltern(hin){if(S.pin)return pinFrage(hin);const a=zuf(11,19),c=zuf(11,99),plus=zuf(0,1),z=a*a+(plus?c:-c);
  weg();setFach('');laufzeit();app.innerHTML=`<div class="zeile"><button class="klein" id="z" aria-label="Zurück">←</button><h1>Nur für Eltern</h1></div><form class="kasten" id="gf" style="text-align:center"><p>${hin?'Hier stellt ein Erwachsener deine Wörter ein. ':''}Bitte ausrechnen:</p><p class="rechnung" style="margin-top:12px">${a}² ${plus?'+':'−'} ${c}</p><input id="gi" class="gi" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Ergebnis"><button class="haupt" style="margin-top:14px">Öffnen</button><p id="gm" role="status" style="min-height:28px;margin-top:12px;font-weight:600"></p></form>`;
- $('#z').onclick=start;$('#gf').onsubmit=e=>{e.preventDefault();const v=zahl($('#gi').value);if(!v)return;if(v===z||pruefz($('#gi').value.trim())==CODE)return elternB(hin);tAch();eltern(hin);$('#gm').textContent='Das stimmt nicht. Hier ist eine neue Aufgabe.'};scrollTo(0,0)}
+ $('#z').onclick=start;$('#gf').onsubmit=e=>{e.preventDefault();const v=zahl($('#gi').value);if(!v)return;if(v===z||pruefz($('#gi').value.trim())==CODE)return pinErst(hin);tAch();eltern(hin);$('#gm').textContent='Das stimmt nicht. Hier ist eine neue Aufgabe.'};scrollTo(0,0)}
 function elternB(){const T=Object.values(FACH),st=T.flatMap(f=>f.stand().map(([t,z])=>[`${f.titel}${t?', '+t:''}`,z.filter(([k])=>S.stat[k])])).filter(x=>x[1].length);
 app.innerHTML=kopf('Für Eltern')+`<h2>Spielzeit</h2><div class="kasten" style="margin:0" id="sz"></div>
 <h2>Autorennen</h2><div class="kasten" style="margin:0" id="rz"></div>
@@ -281,9 +301,10 @@ app.innerHTML=kopf('Für Eltern')+`<h2>Spielzeit</h2><div class="kasten" style="
 <h2>Sterne einlösen</h2><p class="leise" style="margin-bottom:8px">Für echte Belohnungen: Trag ein, was es dafür gab, und zieh die Sterne ab.</p><div class="kasten" style="margin:0" id="el"></div>
 <h2>Vorlesen testen</h2><div class="kasten" style="margin:0" id="vt"></div>
 <h2>Spielstand sichern</h2><p class="leise" style="margin-bottom:8px">Legt Sterne, Autos und Lernstand als kleine Datei ab, zum Beispiel über „In Dateien sichern“ in iCloud Drive. Damit lässt sich alles wiederherstellen, auch auf einem neuen Gerät.</p><div class="kasten" style="margin:0" id="si"></div>
+<h2>Eltern-Code und Protokoll</h2><div class="kasten" style="margin:0" id="pz"></div>
 <h2>So übt das Spiel</h2><div class="kasten leise" style="margin:0">${T.map(f=>`<p style="margin-bottom:10px"><b>${f.titel}:</b> ${f.hilfe}</p>`).join('')}<p>Je Spiel bringen am Tag höchstens ${TAGMAX} Aufgaben Sterne, damit abgewechselt wird. Es gibt keinen Zeitdruck und keine Minuspunkte. Der Spielstand liegt nur auf diesem Gerät und in deinen Sicherungen.</p><p style="margin-top:10px">Aufgenommene Stimmen: Thorsten-Voice (CC0) und „Cori“ aus LibriVox-Lesungen (gemeinfrei), erzeugt mit Piper.</p></div>
 <div class="reihe" style="justify-content:flex-start"><button class="klein" id="r">Spielstand löschen</button></div><p class="leise" id="ve" style="margin-top:14px">Version ${VERSION}<span id="off"></span></p>`;offline();
-$('#z').onclick=start;for(const f of T)f.elternBind?.();listen({id:'fw',an:'fan',fest:Object.entries(FACH).map(([k,f])=>[k,f.titel,f.unter]),std:()=>1,mind:1,mindT:'Ein Fach muss an bleiben.',nach:spielzeit});einloesen();sicherung();spielzeit();rennplus();vorlesTest();versteckt();let s=false;$('#r').onclick=()=>{if(!s){s=true;$('#r').textContent='Wirklich alles löschen? Noch einmal tippen';return}{const z=S.zeit,x=S.sich;S=LEER();S.zeit=z;S.sich=x}merk();strecke();elternB()};scrollTo(0,0)}
+$('#z').onclick=start;for(const f of T)f.elternBind?.();listen({id:'fw',an:'fan',fest:Object.entries(FACH).map(([k,f])=>[k,f.titel,f.unter]),std:()=>1,mind:1,mindT:'Ein Fach muss an bleiben.',nach:spielzeit});einloesen();sicherung();spielzeit();rennplus();vorlesTest();zugang();versteckt();let s=false;$('#r').onclick=()=>{if(!s){s=true;$('#r').textContent='Wirklich alles löschen? Noch einmal tippen';return}{const{zeit,sich,pin,pinf,prot}=S;S=Object.assign(LEER(),{zeit,sich,pin,pinf,prot});protokoll('Spielstand gelöscht')}merk();strecke();elternB()};scrollTo(0,0)}
 
 /* ---------- Offline und Updates: neue Fassung wird im Hintergrund geholt, der Spielstand bleibt ---------- */
 const CACHE='zahlenstrasse-'+VERSION,SW=location.protocol.startsWith('http')&&navigator.serviceWorker;let neuDa=false,sofort=false;
