@@ -1,7 +1,7 @@
 'use strict';
 /* Lerngarage, gemeinsamer Kern: Speicher, Sterne, Garage, Rennen, Spielzeit, Elternbereich, Runden, Updates.
    Ein Fach steht in faecher/<name>.js und meldet sich mit fachNeu() an, siehe werkzeug/LIESMICH.md. */
-const VERSION='2.8.0';
+const VERSION='2.9.0';
 const $=s=>document.querySelector(s),app=$('#app');
 const zuf=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),aus=l=>l[zuf(0,l.length-1)];
 const misch=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=zuf(0,i);[l[i],l[j]]=[l[j],l[i]]}return l};
@@ -193,7 +193,7 @@ const zu=()=>zeitS()>=limit()*60,fzu=k=>fSek(k)>=flimit()*60;
 const bonusDa=k=>S.bonus[k]!=tagD();
 let aktiv=Date.now();for(const x of ['pointerdown','keydown'])document.addEventListener(x,()=>aktiv=Date.now(),true);
 // zählt nur, wenn die App sichtbar ist und in der letzten Minute getippt wurde
-setInterval(()=>{if(document.hidden||Date.now()-aktiv>60000||$('.sperre')||$('#gf')||$('#el'))return;const z=heuteZ();z.s+=5;if(fach)z.f[fach]=(z.f[fach]||0)+5;merk();laufzeit()},5000);
+setInterval(()=>{if(document.hidden||Date.now()-aktiv>60000||$('.sperre')||$('.frei')||$('#gf')||$('#el'))return;const z=heuteZ();z.s+=5;if(fach)z.f[fach]=(z.f[fach]||0)+5;merk();laufzeit()},5000);
 function laufzeit(){const l=limit(),g=Math.min(min(),l),r=(fach?1-fSek(fach)/60/flimit():1),q=1-zeitS()/60/l;$('#lz i').style.width=Math.min(100,(1-(fach?Math.min(r,q):q))*100)+'%';$('#lz').className=(fach?fRest(fach):Math.ceil(l-zeitS()/60))<=5?'bald':'';
 $('#lz span').textContent=fach?`${FACH[fach].titel}: ${fMin(fach)} von ${flimit()} · Heute: ${g} von ${l} Minuten`:`Heute gespielt: ${g} von ${l} Minuten`}
 function sperre(){weg();setFach('');laufzeit();app.innerHTML=`<div class="ende sperre"><p class="gr" style="font-size:40px">Für heute geschafft!</p><p style="font-size:20px;margin-top:12px">Du hast heute ${min()} Minuten gespielt, stark! Morgen geht es weiter.</p>${autoS(S.auto,false,'a')}${kzH(meinKz())}<div class="reihe"><button class="klein" id="wt" style="min-height:56px">Für Eltern</button></div></div>`;scrollTo(0,0);$('#wt').onclick=()=>eltern()}
@@ -275,10 +275,11 @@ function sicherung(text='',vorher){const e=$('#si');if(!e)return;const alt=S.sic
    Solange keiner festgelegt ist, kommt die Rechenaufgabe und danach die Frage nach einem Code. Der Entwickler-Code öffnet immer */
 const protokoll=x=>{S.prot=[...S.prot,{t:Date.now(),x}].slice(-40);merk()},PMAX=3600e3;
 const pinRest=()=>Math.max(0,Math.min(PMAX,(S.pinf?.bis||0)-Date.now()));
-function elternAuf(hin,wie='Geöffnet'){S.pinf=null;protokoll(wie);elternB(hin)}
+// hin = true: zu den Wörtern; {text,was,zurueck,auf}: Code gibt etwas anderes frei (Eltern-Duell)
+function elternAuf(hin,wie='Geöffnet'){S.pinf=null;if(hin?.auf){protokoll(hin.was);return hin.auf()}protokoll(wie);elternB(hin)}
 function pinFrage(hin){weg();setFach('');laufzeit();const r=pinRest();
- app.innerHTML=`<div class="zeile"><button class="klein" id="z" aria-label="Zurück">←</button><h1>Nur für Eltern</h1></div><form class="kasten" id="gf" style="text-align:center">${r?`<p style="font-size:20px;font-weight:700">Zu viele falsche Versuche</p><p id="pr" style="margin-top:10px">Neuer Versuch in ${Math.ceil(r/60000)} Min.</p>`:`<p>${hin?'Hier stellt ein Erwachsener deine Wörter ein. ':''}Bitte den Eltern-Code eingeben:</p><input id="gi" class="gi pkt" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="Eltern-Code"><button class="haupt" style="margin-top:14px">Öffnen</button><p id="gm" role="status" style="min-height:28px;margin-top:12px;font-weight:600"></p>`}</form>`;
- $('#z').onclick=start;scrollTo(0,0);const f=$('#gf');
+ app.innerHTML=`<div class="zeile"><button class="klein" id="z" aria-label="Zurück">←</button><h1>Nur für Eltern</h1></div><form class="kasten" id="gf" style="text-align:center">${r?`<p style="font-size:20px;font-weight:700">Zu viele falsche Versuche</p><p id="pr" style="margin-top:10px">Neuer Versuch in ${Math.ceil(r/60000)} Min.</p>`:`<p>${hin?.text||(hin?'Hier stellt ein Erwachsener deine Wörter ein. ':'')}Bitte den Eltern-Code eingeben:</p><input id="gi" class="gi pkt" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="Eltern-Code"><button class="haupt" style="margin-top:14px">Öffnen</button><p id="gm" role="status" style="min-height:28px;margin-top:12px;font-weight:600"></p>`}</form>`;
+ $('#z').onclick=()=>(hin?.zurueck||start)();scrollTo(0,0);const f=$('#gf');
  f.onsubmit=e=>{e.preventDefault();if(pinRest())return pinFrage(hin);const v=$('#gi')?.value.trim();if(!v)return;if(pinZ(v)==S.pin)return elternAuf(hin);if(pruefz(v)==CODE)return elternAuf(hin,'Mit Entwickler-Code geöffnet');
   const n=(S.pinf?.n||0)+1,p=n<3?0:Math.min(PMAX,300e3*2**(n-3));S.pinf={n,bis:p?Date.now()+p:0};protokoll(p?`Falscher Code, ${p/60000} Minuten gesperrt`:'Falscher Code');tAch();pinFrage(hin);if(!p)$('#gm').textContent=`Das stimmt nicht. Noch ${3-n} ${n==2?'Versuch':'Versuche'}.`};
  if(r){const u=setInterval(()=>{if(!document.contains(f))return clearInterval(u);const q=pinRest();if(!q){clearInterval(u);pinFrage(hin)}else $('#pr').textContent=`Neuer Versuch in ${Math.ceil(q/60000)} Min.`},5000)}}
