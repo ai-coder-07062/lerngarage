@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Aufnahmen erzeugen: python3 werkzeug/toene.py <Ordner mit den Modellen>, danach version.py
-Holt alle Texte aus toene() der Fächer und werkzeug/toene_extra.txt, behält vorhandene Aufnahmen, erzeugt nur fehlende
+Holt alle Texte aus toene() der Fächer und werkzeug/toene_extra.txt, behält ALLE vorhandenen Aufnahmen unverändert (auch von inzwischen entfernten Wörtern),
+erzeugt nur fehlende und braucht die Modelle nur dafür. Nur ausführen, wenn neue Wörter eine Aufnahme brauchen. Eine schlechte neu machen: Eintrag aus ton/liste.js löschen
 und prüft sie mit Spracherkennung (bis zu 18 Versuche mit wechselnder Betonung, bester gewinnt, Abweichungen werden ausgegeben).
 Braucht: pip install sherpa-onnx==1.13.8 (2.x geht nicht) numpy playwright, ffmpeg. Modelle, im Ordner entpackt, von github.com/k2-fsa/sherpa-onnx/releases:
 tts-models/vits-piper-de_DE-thorsten-medium, tts-models/vits-piper-de_DE-thorsten-high, tts-models/vits-piper-en_GB-cori-high, asr-models/sherpa-onnx-whisper-small"""
 import difflib,functools,glob,hashlib,http.server,json,os,re,subprocess,sys,threading
-import numpy as np,sherpa_onnx as so
 from playwright.sync_api import sync_playwright
-R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); M=sys.argv[1]; W=glob.glob(M+'/**/small-encoder.int8.onnx',recursive=True)[0].replace('encoder.int8.onnx','')
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); M=sys.argv[1] if len(sys.argv)>1 else ''
 STIMME={'de':['de_DE-thorsten-medium.onnx','de_DE-thorsten-high.onnx'],'en':['en_GB-cori-high.onnx']}
 SATZ={'de':'Das Wort heißt.','en':'The word is.'}  # vor Einzelwörter gesetzt, weil die Spracherkennung sie allein schlecht versteht; nicht in der Aufnahme
 class H(http.server.SimpleHTTPRequestHandler):
@@ -38,16 +38,21 @@ def eine(l,E,r,t):
 def mp3(x,sr):
     an=np.nonzero(np.abs(x)>.012)[0]; x=x[max(0,an[0]-int(.04*sr)):an[-1]+int(.12*sr)]; x=x/np.abs(x).max()*.85
     return subprocess.run(['ffmpeg','-loglevel','error','-f','f32le','-ar',str(sr),'-ac','1','-i','-','-b:a','48k','-write_xing','0','-id3v2_version','0','-f','mp3','-'],input=x.astype(np.float32).tobytes(),stdout=subprocess.PIPE,check=True).stdout
+def laden():
+    global np,so,W
+    import numpy as np,sherpa_onnx as so
+    W=glob.glob(M+'/**/small-encoder.int8.onnx',recursive=True)[0].replace('encoder.int8.onnx','')
 def main():
     try: ALT=json.loads(open(R+'/ton/liste.js',encoding='utf-8').read().split('TON=',1)[1].rstrip().rstrip(';'))
     except FileNotFoundError: ALT={}
     os.makedirs(R+'/ton',exist_ok=True); neu={}
     for l,texte in T.items():
         alt=ALT.get(l); b=open(f"{R}/{alt['d']}",'rb').read() if alt else b''; e=r=None; w={}; o=b''
-        for t in texte:
+        for t in list(dict.fromkeys([*(alt['w'] if alt else []),*texte])):
             if alt and t in alt['w']: a,n=alt['w'][t]; c=b[a:a+n]
             else:
-                if not e: e=[tts(n) for n in STIMME[l]]; r=so.OfflineRecognizer.from_whisper(encoder=W+'encoder.int8.onnx',decoder=W+'decoder.int8.onnx',tokens=W+'tokens.txt',language=l,num_threads=2)
+                if not M: print('fehlt',l,t); continue
+                if not e: laden(); e=[tts(n) for n in STIMME[l]]; r=so.OfflineRecognizer.from_whisper(encoder=W+'encoder.int8.onnx',decoder=W+'decoder.int8.onnx',tokens=W+'tokens.txt',language=l,num_threads=2)
                 q,h,x,sr=eine(l,e,r,t); c=mp3(x,sr); q<1 and print(f'{q:.2f} {t} -> {h}',flush=True)
             w[t]=[len(o),len(c)]; o+=c
         d=f'ton/{l}-{hashlib.sha1(o).hexdigest()[:8]}.bin'

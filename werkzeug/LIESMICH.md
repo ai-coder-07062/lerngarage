@@ -15,10 +15,10 @@
 | woerter/ | Hinweis für die frühere eigene Wörter-App | |
 
 ## Ablauf bei jeder Änderung
-1. Nur die betroffene Datei ändern
-2. `python3 werkzeug/version.py 2.0.1`
-3. `python3 werkzeug/pruefen.py <Bilderordner>`
-4. Einspielen (Zweig main)
+1. Betroffene Stelle mit grep suchen und nur diese Datei ändern
+2. `python3 werkzeug/fertig.py 2.6.1 "Was sich ändert"` (Version, Prüfung, Hochladen, höchstens zwei Zeilen Ausgabe, Vorlesen ausführlich nur bei Änderungen daran; mit `--nur-pruefen` ohne Hochladen)
+
+Die Aufnahmen in ton/ sind fertig und werden dabei nie neu erzeugt. `toene.py` nur für neue Wörter; ohne Modellordner listet es bloß, was fehlt.
 
 ## Regeln
 - Der Spielstand muss jedes Update überstehen: `SP` und vorhandene Felder in `S` nie umbenennen oder umdeuten. AUTOS und PREIS nur hinten erweitern, Schlüssel in TEILE nie umbenennen
