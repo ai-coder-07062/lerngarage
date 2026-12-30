@@ -1,7 +1,7 @@
 'use strict';
 /* Lerngarage, gemeinsamer Kern: Speicher, Sterne, Garage, Rennen, Spielzeit, Elternbereich, Runden, Updates.
    Ein Fach steht in faecher/<name>.js und meldet sich mit fachNeu() an, siehe werkzeug/LIESMICH.md. */
-const VERSION='2.5.0';
+const VERSION='2.5.1';
 const $=s=>document.querySelector(s),app=$('#app');
 const zuf=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),aus=l=>l[zuf(0,l.length-1)];
 const misch=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=zuf(0,i);[l[i],l[j]]=[l[j],l[i]]}return l};
@@ -27,6 +27,27 @@ const quote=k=>{const s=S.stat[k];return s?`${[...s].filter(x=>x=='1').length} v
 /* ---------- Töne ---------- */
 let ac;function ton(l){if(!S.ton)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state=='suspended')ac.resume();l.forEach(([f,t,d,ty,f2])=>{const o=ac.createOscillator(),g=ac.createGain(),z=ac.currentTime+t;o.type=ty||'triangle';o.frequency.setValueAtTime(f,z);if(f2)o.frequency.exponentialRampToValueAtTime(f2,z+d);g.gain.setValueAtTime(.0001,z);g.gain.exponentialRampToValueAtTime(ty?.07:.16,z+.02);g.gain.exponentialRampToValueAtTime(.0001,z+d);o.connect(g).connect(ac.destination);o.start(z);o.stop(z+d+.02)})}catch(e){}}
 const tStd=()=>ton([[523,0,.14],[784,.11,.26]]),tAch=()=>ton([[260,0,.2]]),tFest=()=>ton([[523,0,.15],[659,.13,.15],[784,.26,.15],[1047,.39,.4]]);
+
+/* ---------- Vorlesen (Stimme des Geräts), gemeinsam für alle Fächer. Eigenheiten älterer iPhones:
+   - ohne vorherigen Fingertipp wird Sprache stumm verworfen: der erste Tipp gibt sie mit einem leeren Text frei
+   - Sprechen direkt nach dem Abbrechen wird verschluckt: abgebrochen wird nur, wenn etwas läuft, danach kurz warten
+   - Stimmenliste manchmal leer oder Stimme nicht geladen: dann nur mit der Sprache versuchen ---------- */
+const VL=window.speechSynthesis,IOS=/iP(hone|ad|od)/.test(navigator.userAgent);let vlU=0,vlAb=-1e9,vlT=null,vlFrei=-1e9;
+const stimmen=l=>{try{const v=VL.getVoices();return v.length||!IOS?v.filter(x=>x.lang.toLowerCase().startsWith(l.slice(0,2))):[{lang:l,name:'Standardstimme',ersatz:1}]}catch(e){return[]}};
+function stumm(){clearTimeout(vlU);vlT=null;try{if(VL&&(VL.speaking||VL.pending)){VL.cancel();vlAb=performance.now()}}catch(e){}}
+// liest t vor; an() = Ton hat begonnen, aus() = auch der zweite Versuch blieb stumm
+function vorlesen(t,stimme,tempo,an,aus){if(!VL)return aus?.();if(performance.now()-vlFrei>50)stumm();clearTimeout(vlU);
+ const versuch=n=>{const u=new SpeechSynthesisUtterance(t);let da=false;vlT=u;u.lang=stimme.lang;u.rate=tempo;if(!n&&!stimme.ersatz)u.voice=stimme;
+  u.onstart=u.onend=()=>{if(da||vlT!=u)return;da=true;clearTimeout(vlU);an?.()};
+  try{VL.resume?.();VL.speak(u)}catch(e){}
+  vlU=setTimeout(()=>{if(da||vlT!=u)return;stumm();if(n)return aus?.();vlU=setTimeout(()=>versuch(1),250)},2500)};
+ const w=200-(performance.now()-vlAb);w>0?vlU=setTimeout(()=>versuch(0),w):versuch(0)}
+if(VL&&IOS)document.addEventListener('click',()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;VL.speak(u);vlFrei=performance.now()}catch(e){}},{capture:true,once:true});
+function vorlesTest(){const e=$('#vt');if(!e)return;const l=Object.entries(FACH).filter(([,f])=>f.vorlesen);
+ e.innerHTML=`<div class="zeile" style="flex-wrap:wrap">${l.map(([k,f])=>`<button class="klein ek" data-vt="${k}">${f.titel} testen</button>`).join('')}</div><p id="vm" role="status" style="margin-top:10px">Tippe auf einen Knopf, dann liest das Gerät einen Satz vor.</p>`;
+ const m=t=>{if($('#vm'))$('#vm').textContent=t};
+ e.querySelectorAll('[data-vt]').forEach(b=>b.onclick=()=>{const f=FACH[b.dataset.vt],[t,s]=f.vorlesen();if(!s)return m(`Keine Stimme für ${f.titel} gefunden. Lade sie in den iPhone-Einstellungen unter Bedienungshilfen, Gesprochene Inhalte, Stimmen und öffne die App neu.`);
+  m('Einen Moment …');vorlesen(t,s,.8,()=>m(`Das Gerät spricht (${s.name}). Nichts zu hören? Dann Lautstärke, Lautlos-Schalter und verbundene Kopfhörer prüfen.`),()=>m(`Das Gerät spricht nicht (${s.name}, ${stimmen(s.lang).length} Stimmen). Bitte die App ganz schließen, neu öffnen und noch einmal testen.`))})}
 
 /* ---------- Bilder ---------- */
 const FORM={
@@ -76,7 +97,8 @@ function einloesen(rueck){const e=$('#el');if(!e)return;const l=S.ein;
   S.weg=(S.weg||0)+n;S.ein=[...S.ein,{t,n,d:new Date().toLocaleDateString('de-DE')}].slice(-30);merk();einloesen(true);$('#em').textContent=`${stn(n)} eingelöst.`};
  if($('#er'))$('#er').onclick=()=>{const x=S.ein.pop();S.weg-=x.n;merk();einloesen();$('#em').textContent='Rückgängig gemacht.'}}
 const pruefz=s=>{let x=2166136261;for(const c of 'werkstatt'+s)x=Math.imul(x^c.charCodeAt(0),16777619);return x>>>0};
-function versteckt(){let n=0;$('#ve').onclick=()=>{if(++n<7||$('#dv'))return;$('#ve').insertAdjacentHTML('afterend','<div class="kasten" id="dv"><label>Code<input id="dc" class="pkt" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false"></label><label>Sterne<input id="dn" inputmode="numeric" maxlength="4" autocomplete="off"></label><div class="zeile" style="margin-top:12px;flex-wrap:wrap"><button class="klein ek" id="db">Sterne gutschreiben</button><button class="klein ek" id="dz">'+FREI+' Minuten freischalten</button><span id="dm" role="status"></span></div></div>');
+function versteckt(){let n=0;$('#ve').onclick=()=>{if(++n<7||$('#dv'))return;$('#ve').insertAdjacentHTML('afterend','<div class="kasten" id="dv"><label>Code<input id="dc" class="pkt" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false"></label><label>Sterne<input id="dn" inputmode="numeric" maxlength="4" autocomplete="off"></label><div class="zeile" style="margin-top:12px;flex-wrap:wrap"><button class="klein ek" id="db">Sterne gutschreiben</button><button class="klein ek" id="dz">'+FREI+' Minuten freischalten</button><button class="klein ek" id="dr">'+RTAG+' Rennen freischalten</button><span id="dm" role="status"></span></div></div>');
+ $('#dr').onclick=()=>{const ok=pruefz($('#dc').value.trim())==CODE;$('#dc').value='';if(!ok)return $('#dm').textContent='Der Code stimmt nicht.';rplus().n+=RTAG;merk();rennplus();$('#dm').textContent=`Freigeschaltet, heute noch ${rfrei()} Rennen.`};
  $('#dz').onclick=()=>{const ok=pruefz($('#dc').value.trim())==CODE;$('#dc').value='';if(!ok)return $('#dm').textContent='Der Code stimmt nicht.';heuteZ().x=(S.zeit.x||0)+FREI;merk();spielzeit();$('#dm').textContent=`Freigeschaltet, heute bis ${limit()} Minuten.`};
  $('#db').onclick=()=>{const a=zahl($('#dn').value);if(pruefz($('#dc').value.trim())!=CODE)return $('#dc').value='',$('#dm').textContent='Der Code stimmt nicht.';if(!a)return $('#dm').textContent='Bitte eine Zahl eintragen.';S.extra=(S.extra||0)+a;merk();$('#dn').value=$('#dc').value='';einloesen();$('#dm').textContent=`${stn(a)} dazu, jetzt ${guth()}.`}}}
 const CODE=3871442041;
@@ -170,7 +192,10 @@ function spielzeit(){laufzeit();const e=$('#sz');if(!e)return;const z=heuteZ();e
 
 /* ---------- Autorennen: Gas geben durch schnelles Antippen des Pedals ---------- */
 const STARTGELD=5,RTAG=10,LANG=220,GEGNER=[['Oma Elke','klein','#0f94a0',75,4.1,{}],['Oma Erika','limo','#ffc72e',130,5,{felgen:1}],['Tante Miri','kombi','#d6458b',220,5.7,{felgen:1,streifen:1,spoiler:1}],['Opa Günther','sport','#7a4bb5',380,6.8,{felgen:1,streifen:1,licht:1,turbo1:1}],['Opa Helmut','renn','#2a2f38',700,8.2,{felgen:1,streifen:1,licht:1,turbo1:1,turbo2:1,turbo3:1}]];
-const rst=()=>{const r=S.renn||(S.renn={g:0,best:0,d:'',n:0});r.g=Math.min(r.g,GEGNER.length);return r},rfrei=()=>RTAG-(rst().d==tagD()?rst().n:0);
+const rst=()=>{const r=S.renn||(S.renn={g:0,best:0,d:'',n:0});r.g=Math.min(r.g,GEGNER.length);return r},rplus=()=>{const r=rst();return r.plus?.d==tagD()?r.plus:r.plus={d:tagD(),n:0,e:0}},rtag=()=>RTAG+rplus().n,rfrei=()=>rtag()-(rst().d==tagD()?rst().n:0);
+// Eltern: einmal am Tag RTAG Rennen mehr, im Entwicklermenü beliebig oft
+function rennplus(){const e=$('#rz');if(!e)return;const p=rplus();e.innerHTML=`<div class="bal"><span>Heute gefahren</span><span>${rtag()-rfrei()} von ${rtag()} Rennen</span></div><button class="klein ek" id="rf" style="margin-top:10px" ${p.e?'disabled':''}>${RTAG} Rennen freischalten</button><p class="leise" style="margin-top:8px">${p.e?'Für heute schon freigeschaltet. Morgen geht es wieder.':'Das geht einmal am Tag. Startgeld und Spielzeit gelten weiter.'}</p>`;
+ $('#rf').onclick=()=>{const p=rplus();if(p.e)return;p.e=1;p.n+=RTAG;merk();rennplus()}}
 const POKAL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v7a5 5 0 0 1-10 0z" fill="#ffc72e" stroke="#a87700" stroke-width="1.500"/><path d="M7 5H3.500q0 5 4 5.500M17 5h3.500q0 5-4 5.500" fill="none" stroke="#a87700" stroke-width="1.500"/><path d="M11 15h2v3h3v3H8v-3h3z" fill="#a87700"/></svg>';
 const ga=([,f,c,,,t])=>[AUTOS.findIndex(a=>a[1]==f),{...t,lack:c}],gsvg=g=>{const[i,t]=ga(g);return autoS(i,false,'',t)};
 // Fahrphysik für beide gleich: jeder Tipp schiebt, der Fahrtwind bremst, PS geben mehr Schub und Höchsttempo
@@ -181,7 +206,7 @@ function rennen(w){if(zu())return sperre();setFach('');const r=rst(),n=Math.min(
 <div class="kasten vsk" style="margin:0"><div>${autoS(S.auto)}<b>Du</b><span class="ps">${ps(S.auto)} PS</span></div><i>gegen</i><div>${gsvg(g)}<b>${g[0]}</b><span class="ps">${g[3]} PS</span></div></div>
 <p style="text-align:center;margin:12px 0">Tippe so schnell du kannst aufs Gaspedal. Mehr PS geben bei jedem Tipp mehr Schub.</p>
 <button class="haupt" id="rs" style="width:100%" ${f<=0||arm?'disabled':''}>Rennen fahren für ${stn(STARTGELD)}</button>
-<p class="leise" style="text-align:center;margin-top:10px">${f<=0?`Für heute sind alle ${RTAG} Rennen gefahren. Morgen geht es weiter!`:arm?`Du brauchst ${stn(STARTGELD)} für den Start.`:`Heute noch ${f} Rennen${r.best?` · Bestzeit ${sek(r.best)}`:''}`}</p>
+<p class="leise" style="text-align:center;margin-top:10px">${f<=0?`Für heute sind alle ${rtag()} Rennen gefahren. Morgen geht es weiter!`:arm?`Du brauchst ${stn(STARTGELD)} für den Start.`:`Heute noch ${f} Rennen${r.best?` · Bestzeit ${sek(r.best)}`:''}`}</p>
 <h2>Gegner</h2><div class="geg">${GEGNER.map((x,i)=>i<=r.g?`<button data-g="${i}" class="${i==w?'an':''}">${gsvg(x)}<span><b>${x[0]}</b><small>${x[3]} PS</small></span>${i<r.g?`<span class="po" aria-label="besiegt">${POKAL}</span>`:''}</button>`:`<button disabled>${autoS(ga(x)[0],true)}<span><b>Noch geheim</b><small>Besiege erst ${GEGNER[i-1]&&i-1<=r.g?GEGNER[i-1][0]:'die anderen'}</small></span></button>`).join('')}</div>`;
  rbind();$('#rs').onclick=()=>fahren(w);app.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>rennen(+b.dataset.g))}
 // jedes Rennen und Duell kostet Startgeld und zählt für heute; Sterne gibt es dafür nie (Vorgabe)
@@ -241,13 +266,15 @@ function eltern(hin){const a=zuf(11,19),c=zuf(11,99),plus=zuf(0,1),z=a*a+(plus?c
  $('#z').onclick=start;$('#gf').onsubmit=e=>{e.preventDefault();const v=zahl($('#gi').value);if(!v)return;if(v===z||pruefz($('#gi').value.trim())==CODE)return elternB(hin);tAch();eltern(hin);$('#gm').textContent='Das stimmt nicht. Hier ist eine neue Aufgabe.'};scrollTo(0,0)}
 function elternB(){const T=Object.values(FACH),st=T.flatMap(f=>f.stand().map(([t,z])=>[`${f.titel}${t?', '+t:''}`,z.filter(([k])=>S.stat[k])])).filter(x=>x[1].length);
 app.innerHTML=kopf('Für Eltern')+`<h2>Spielzeit</h2><div class="kasten" style="margin:0" id="sz"></div>
+<h2>Autorennen</h2><div class="kasten" style="margin:0" id="rz"></div>
 <h2>Fächer</h2><p class="leise" style="margin-bottom:8px">Nur eingeschaltete Fächer sind auf der Startseite zu sehen. Die Spielzeit von ${GESAMT} Minuten teilt sich gleichmäßig auf sie auf. Beim Ausschalten bleiben Sterne und Lernstand erhalten.</p><div class="kasten" style="margin:0" id="fw"></div>${T.map(f=>f.eltern?.()||'').join('')}
 <h2>Auf Anhieb richtig</h2><p class="leise" style="margin-bottom:8px">Jeweils die letzten 30 Aufgaben</p>${st.length?st.map(([t,z])=>`<p style="font-weight:700;margin:12px 0 6px">${t}</p><div class="kasten" style="margin:0">${z.map(([k,n])=>`<div class="bal"><span>${n}</span><span>${quote(k)}</span></div>`).join('')}</div>`).join(''):'<div class="kasten" style="margin:0">Noch keine Runde gespielt.</div>'}
 <h2>Sterne einlösen</h2><p class="leise" style="margin-bottom:8px">Für echte Belohnungen: Trag ein, was es dafür gab, und zieh die Sterne ab.</p><div class="kasten" style="margin:0" id="el"></div>
+<h2>Vorlesen testen</h2><div class="kasten" style="margin:0" id="vt"></div>
 <h2>Spielstand sichern</h2><p class="leise" style="margin-bottom:8px">Legt Sterne, Autos und Lernstand als kleine Datei ab, zum Beispiel über „In Dateien sichern“ in iCloud Drive. Damit lässt sich alles wiederherstellen, auch auf einem neuen Gerät.</p><div class="kasten" style="margin:0" id="si"></div>
 <h2>So übt das Spiel</h2><div class="kasten leise" style="margin:0">${T.map(f=>`<p style="margin-bottom:10px"><b>${f.titel}:</b> ${f.hilfe}</p>`).join('')}<p>Je Spiel bringen am Tag höchstens ${TAGMAX} Aufgaben Sterne, damit abgewechselt wird. Es gibt keinen Zeitdruck und keine Minuspunkte. Der Spielstand liegt nur auf diesem Gerät und in deinen Sicherungen.</p></div>
 <div class="reihe" style="justify-content:flex-start"><button class="klein" id="r">Spielstand löschen</button></div><p class="leise" id="ve" style="margin-top:14px">Version ${VERSION}<span id="off"></span></p>`;offline();
-$('#z').onclick=start;for(const f of T)f.elternBind?.();listen({id:'fw',an:'fan',fest:Object.entries(FACH).map(([k,f])=>[k,f.titel,f.unter]),std:()=>1,mind:1,mindT:'Ein Fach muss an bleiben.',nach:spielzeit});einloesen();sicherung();spielzeit();versteckt();let s=false;$('#r').onclick=()=>{if(!s){s=true;$('#r').textContent='Wirklich alles löschen? Noch einmal tippen';return}{const z=S.zeit,x=S.sich;S=LEER();S.zeit=z;S.sich=x}merk();strecke();elternB()};scrollTo(0,0)}
+$('#z').onclick=start;for(const f of T)f.elternBind?.();listen({id:'fw',an:'fan',fest:Object.entries(FACH).map(([k,f])=>[k,f.titel,f.unter]),std:()=>1,mind:1,mindT:'Ein Fach muss an bleiben.',nach:spielzeit});einloesen();sicherung();spielzeit();rennplus();vorlesTest();versteckt();let s=false;$('#r').onclick=()=>{if(!s){s=true;$('#r').textContent='Wirklich alles löschen? Noch einmal tippen';return}{const z=S.zeit,x=S.sich;S=LEER();S.zeit=z;S.sich=x}merk();strecke();elternB()};scrollTo(0,0)}
 
 /* ---------- Offline und Updates: neue Fassung wird im Hintergrund geholt, der Spielstand bleibt ---------- */
 const CACHE='zahlenstrasse-'+VERSION,SW=location.protocol.startsWith('http')&&navigator.serviceWorker;let neuDa=false,sofort=false;

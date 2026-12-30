@@ -3,9 +3,9 @@
 const h=esc;let uhr=0;
 /* ---------- Vorlesen (Stimme des Geräts) ---------- */
 let stimme=null,artK='blitz',artT='';const SY=window.speechSynthesis;
-function suchS(){try{const v=SY.getVoices().filter(x=>/^de/i.test(x.lang));stimme=v.find(x=>x.localService&&/DE/i.test(x.lang))||v.find(x=>x.localService)||v[0]||null}catch(e){}}
+function suchS(){try{const v=stimmen('de-DE');stimme=v.find(x=>x.localService&&/DE/i.test(x.lang))||v.find(x=>x.localService)||v[0]||null}catch(e){}}
 if(SY){suchS();try{SY.addEventListener('voiceschanged',()=>{suchS();if(stimme&&$('[data-h="1"][disabled]')&&fach=='deutsch')art(artK,artT)})}catch(e){}}
-function sprich(t,tempo=.8){if(!stimme)suchS();if(!stimme)return;try{SY.cancel();const u=new SpeechSynthesisUtterance(t);u.voice=stimme;u.lang=stimme.lang;u.rate=tempo;SY.speak(u)}catch(e){}}
+function sprich(t,tempo=.8){if(!stimme)suchS();if(stimme)vorlesen(t,stimme,tempo,null,()=>{if($('#nh,#nn')&&!A?.fertig)$('#fr').textContent='Das Vorlesen klappt gerade nicht. Tippe noch einmal auf „Noch mal anhören“.'})}
 
 const szene=()=>`<svg class="szene" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M-300 0H700V108H-300Z" fill="#d7ebe2"/><path d="M-300 108H700V160H-300Z" fill="#9aa7a1"/><path d="M34 26H150V108H34Z" fill="#6f8f82"/><path d="M40 32H144V108H40Z" fill="#a9c7ba"/><path d="M40 48H144M40 64H144M40 80H144M40 96H144" stroke="#8db3a3" stroke-width="3"/><path d="M262 34H378" stroke="#7a5a3a" stroke-width="6"/><path d="M272 38v22M272 56h10M300 38v26M296 64h8M328 38v18M322 56h12v10h-12zM360 38v28" stroke="#5a6b64" stroke-width="5" fill="none"/><path d="M286 84h70v24h-70z" fill="#c9302a"/><path d="M286 95h70M314 89h14M314 101h14" stroke="#fff" stroke-width="2.500"/><g transform="translate(135 62) scale(1.5)">${autoG(S.auto)}</g><rect x="160" y="8" width="84" height="38" rx="7" fill="#fff" stroke="#1d2a3a" stroke-width="3"/><path d="M162 10h9v34h-9z" fill="#1450a3"/><text x="207" y="36" font-size="25" font-weight="800" text-anchor="middle" fill="#1d2a3a">ABC</text>${kzSvg(195,124,meinKz())}</svg>`;
 const bild={
@@ -248,7 +248,8 @@ const alt=misch(vor.filter(a=>S.ub.includes(kenn(a)))).slice(0,k=='dikt'?1:3),ne
 for(const a of [...alt,...neu]){const w=a.wort||a.s;if(da.has(w))continue;da.add(w);l.push(a);if(l.length==max)break}return misch(l)},
 zeige:()=>(A.art=='dikt'?zDikt:A.art=='luecke'?zLuecke:A.art=='satz'?zSatz:A.art=='blitz'?zBlitz:zTeil)(),
 nach(gut){const k=kenn(A);S.ub=S.ub.filter(x=>x!=k);if(!gut)S.ub=[...S.ub,k].slice(-60)},
-weg(){clearTimeout(uhr);try{SY?.cancel()}catch(e){}},
+weg(){clearTimeout(uhr);stumm()},
+vorlesen(){suchS();return['Hallo! Das Vorlesen funktioniert.',stimme]},
 stand:()=>[['',[...Object.entries(TH).map(([k,t])=>[k,t[0]]),['satz','Groß- und Kleinschreibung'],['luecke','Wortgrenzen'],['dikt','Satzdiktat'],['blitz','Blitzwörter'],['eigen','Eigene Lernwörter']]]],
 eltern(){const u=[...new Set(S.ub.filter(x=>'bt'.includes(x[0])).map(x=>x[0]=='b'?x.slice(2):(ALLE.find(a=>kenn(a)==x)||{}).wort).filter(Boolean))].slice(-24);umzug();return`<h2>Deutsch: Wortlisten</h2><p class="leise" style="margin-bottom:8px">Geübt werden nur die Listen, die an sind. Tippe eine Liste an, um sie umzuschalten. In eigenen Listen steht ein Wort je Zeile oder mit Komma getrennt. Geschrieben wird nur das Wort, „der“, „die“, „das“ und „sich“ davor werden mit vorgelesen.</p><div class="kasten" style="margin:0" id="dl"></div>${u.length?`<h2>Diese Wörter sitzen noch nicht</h2><div class="kasten" style="margin:0">${u.map(h).join(', ')}</div>`:''}`},
 elternBind(){listen(LO)},

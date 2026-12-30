@@ -3,9 +3,9 @@
 const h=esc,SY=window.speechSynthesis;let stimme=null,uhr=0;
 /* ---------- Vorlesen: britische Stimme zuerst, Spaßstimmen des Geräts nach hinten ---------- */
 const GUT=/daniel|kate|serena|martha|arthur|samantha|karen|google/i;
-function suchS(){try{const v=SY.getVoices().filter(x=>/^en/i.test(x.lang)),g=x=>(GUT.test(x.name)?4:0)+(/GB/i.test(x.lang)?2:0)+(x.localService?1:0);stimme=v.sort((a,b)=>g(b)-g(a))[0]||null}catch(e){}}
+function suchS(){try{const v=stimmen('en-GB'),g=x=>(GUT.test(x.name)?4:0)+(/GB/i.test(x.lang)?2:0)+(x.localService?1:0);stimme=v.sort((a,b)=>g(b)-g(a))[0]||null}catch(e){}}
 if(SY){suchS();try{SY.addEventListener('voiceschanged',suchS)}catch(e){}}
-function sprich(t){if(!stimme)suchS();if(!stimme)return;try{SY.cancel();const u=new SpeechSynthesisUtterance(t);u.voice=stimme;u.lang=stimme.lang;u.rate=.8;SY.speak(u)}catch(e){}}
+function sprich(t){if(!stimme)suchS();if(stimme)vorlesen(t,stimme,.8,null,()=>{if($('#nh,#nn')&&!A?.fertig)$('#fr').textContent='Das Vorlesen klappt gerade nicht. Tippe noch einmal auf „Noch mal anhören“.'})}
 
 /* ---------- Themen: englisch|deutsch|Bild. Neue Themen hinten anfügen, Schlüssel nie umbenennen ---------- */
 const TH={
@@ -69,7 +69,8 @@ spiele(){const z=vorrat('ezahl').length,e=eigene().length;return{ehoer:['Hör ge
 oeffne(k){suchS();vorrat(k).length?los(k):eltern(true)},
 aufgaben,zeige,
 nach(gut){const k=kenn(A);S.eub=S.eub.filter(x=>x!=k);if(!gut)S.eub=[...S.eub,k].slice(-60)},
-weg(){clearTimeout(uhr);try{SY?.cancel()}catch(e){}},
+weg(){clearTimeout(uhr);stumm()},
+vorlesen(){suchS();return['Hello! Reading aloud works.',stimme]},
 stand:()=>[['',[...Object.keys(TH).map(k=>['e_'+k,TH[k][0]]),['e_eigen','Eigene Wörter']]]],
 eltern:()=>`<h2>Englisch: Themen</h2><p class="leise" style="margin-bottom:8px">Geübt werden nur die Themen, die an sind. Tippe ein Thema an, um es umzuschalten.</p><div class="kasten" style="margin:0" id="ew-t"></div><h2>Englisch: eigene Wörter</h2><p class="leise" style="margin-bottom:8px">Ein Wortpaar je Zeile, zuerst Englisch: dog&nbsp;=&nbsp;Hund</p><div class="kasten" style="margin:0" id="ew-l"></div>`,
 elternBind(){listen(LO);listen(LE)},

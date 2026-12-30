@@ -5,7 +5,7 @@
 const RSEITE=[['geg','Gegner',()=>rennen()],['zwei','Zu zweit',()=>zuzweit()],['code','Mit Code',()=>mitCode()]];
 const rkopf=t=>`<div class="zeile"><button class="klein" id="z" aria-label="Zurück">←</button><h1>Autorennen</h1><span class="fuell"></span><span class="klein stern" aria-label="${stn(guth())} Guthaben">${STERN}${guth()}</span></div><div class="wahl" style="margin-top:12px" role="group" aria-label="Rennart">${RSEITE.map(([k,n])=>`<button data-rt="${k}" aria-pressed="${k==t}">${n}</button>`).join('')}</div>`;
 const rbind=()=>{scrollTo(0,0);$('#z').onclick=start;app.querySelectorAll('[data-rt]').forEach(b=>b.onclick=RSEITE.find(x=>x[0]==b.dataset.rt)[2])};
-const rnoch=()=>rfrei()<=0?`Für heute sind alle ${RTAG} Rennen gefahren. Morgen geht es weiter!`:guth()<STARTGELD?`Du brauchst ${stn(STARTGELD)} für den Start.`:`Heute noch ${rfrei()} Rennen`;
+const rnoch=()=>rfrei()<=0?`Für heute sind alle ${rtag()} Rennen gefahren. Morgen geht es weiter!`:guth()<STARTGELD?`Du brauchst ${stn(STARTGELD)} für den Start.`:`Heute noch ${rfrei()} Rennen`;
 
 /* ---------- Renncode: 6 Zeichen aus Zeit (Hundertstel, 13 Bit), Auto (4), PS (6) und Prüfzahl (7).
    Aufbau, ABC und PSW nie ändern, sonst passen Codes zwischen zwei Versionen nicht mehr ---------- */

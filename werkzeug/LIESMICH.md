@@ -39,6 +39,7 @@ Datei `faecher/<name>.js`, Inhalt in einem Block `{ … }`, am Ende `fachNeu('<n
 | wahl(), wahlBind() | | Auswahl über den Spielen, etwa der Zahlenraum |
 | oeffne(spiel) | | eigene Zwischenseite vor `los(spiel, thema)` |
 | nach(gut), weg() | | nach jeder Aufgabe, Aufräumen beim Verlassen |
+| vorlesen() | | `[Testsatz, Stimme]` für „Vorlesen testen“ im Elternbereich; gesprochen wird immer über `vorlesen()` im Kern, nie direkt |
 | eltern(), elternBind(), vorLaden() | | eigener Teil im Elternbereich |
 
 Fertig nutzbar aus dem Kern: `listen(o)` für Listen und Themen im Elternbereich (an/aus, eigene Listen), `tasten()` mit `A.f`, `A.akt`, `A.zeig`, `A.pruef` für Zahleneingaben, `autoS`, `misch`, `zuf`, `aus`, `ton`, `kopf`.
