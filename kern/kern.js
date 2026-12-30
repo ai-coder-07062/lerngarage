@@ -1,7 +1,7 @@
 'use strict';
 /* Lerngarage, gemeinsamer Kern: Speicher, Sterne, Garage, Rennen, Spielzeit, Elternbereich, Runden, Updates.
    Ein Fach steht in faecher/<name>.js und meldet sich mit fachNeu() an, siehe werkzeug/LIESMICH.md. */
-const VERSION='2.4.0';
+const VERSION='2.4.1';
 const $=s=>document.querySelector(s),app=$('#app');
 const zuf=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),aus=l=>l[zuf(0,l.length-1)];
 const misch=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=zuf(0,i);[l[i],l[j]]=[l[j],l[i]]}return l};
@@ -149,11 +149,11 @@ laufzeit();f.wahlBind?.();app.querySelectorAll('[data-s]').forEach(b=>b.onclick=
 function fachZu(){const k=fach,o=faecher().filter(x=>x!=k&&!fzu(x));weg();setFach('');app.innerHTML=`<div class="ende"><p class="gr" style="font-size:40px">${FACH[k].titel} geschafft!</p><p style="font-size:20px;margin:12px 0 20px">Du hast heute ${fMin(k)} Minuten ${FACH[k].titel} geübt, stark! ${o.length?'Jetzt ist etwas anderes dran.':'Morgen geht es weiter.'}</p>${o.length?`<div class="fk">${o.map(x=>`<button data-f="${x}"><span class="sy">${FACH[x].symbol}</span><span><b>${FACH[x].titel}</b><small class="z">Heute noch ${fRest(x)} Minuten</small></span></button>`).join('')}</div>`:''}<div class="reihe"><button class="klein" id="h" style="min-height:56px">Zur Startseite</button></div></div>`;scrollTo(0,0);laufzeit();app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>fachseite(b.dataset.f));$('#h').onclick=start}
 
 /* ---------- Spielzeit: je Fach und insgesamt, Eltern geben einmal am Tag eine Portion dazu, Entwicklermenü beliebig oft ---------- */
-const GESAMT=30,JEFACH=15,FREI=30,BONUS=5;
+const GESAMT=30,FREI=30,BONUS=5;
 const zeitS=()=>S.zeit&&S.zeit.d==tagD()?S.zeit.s:0,min=()=>Math.floor(zeitS()/60);
 const heuteZ=()=>{if(!S.zeit||S.zeit.d!=tagD())S.zeit={d:tagD(),s:0,x:0,e:0};S.zeit.f??={mathe:S.zeit.s};return S.zeit};
 const mehr=()=>S.zeit&&S.zeit.d==tagD()?S.zeit.x||0:0;
-const limit=()=>GESAMT+mehr(),flimit=()=>JEFACH+mehr()*JEFACH/FREI;
+const limit=()=>GESAMT+mehr(),teil=m=>Math.floor(m/faecher().length),flimit=()=>teil(limit()); // Gesamtzeit gleichmäßig auf die eingeschalteten Fächer verteilt
 const fSek=k=>zeitS()?heuteZ().f[k]||0:0,fMin=k=>Math.min(flimit(),Math.floor(fSek(k)/60)),fRest=k=>Math.max(0,Math.ceil(Math.min(flimit()-fSek(k)/60,limit()-zeitS()/60)));
 // geprüft wird nur zwischen den Runden, nie mittendrin
 const zu=()=>zeitS()>=limit()*60,fzu=k=>fSek(k)>=flimit()*60;
@@ -164,7 +164,7 @@ setInterval(()=>{if(document.hidden||Date.now()-aktiv>60000||$('.sperre')||$('#g
 function laufzeit(){const l=limit(),g=Math.min(min(),l),r=(fach?1-fSek(fach)/60/flimit():1),q=1-zeitS()/60/l;$('#lz i').style.width=Math.min(100,(1-(fach?Math.min(r,q):q))*100)+'%';$('#lz').className=(fach?fRest(fach):Math.ceil(l-zeitS()/60))<=5?'bald':'';
 $('#lz span').textContent=fach?`${FACH[fach].titel}: ${fMin(fach)} von ${flimit()} · Heute: ${g} von ${l} Minuten`:`Heute gespielt: ${g} von ${l} Minuten`}
 function sperre(){weg();setFach('');laufzeit();app.innerHTML=`<div class="ende sperre"><p class="gr" style="font-size:40px">Für heute geschafft!</p><p style="font-size:20px;margin-top:12px">Du hast heute ${min()} Minuten gespielt, stark! Morgen geht es weiter.</p>${autoS(S.auto,false,'a')}${kzH(meinKz())}<div class="reihe"><button class="klein" id="wt" style="min-height:56px">Für Eltern</button></div></div>`;scrollTo(0,0);$('#wt').onclick=()=>eltern()}
-function spielzeit(){laufzeit();const e=$('#sz');if(!e)return;const z=heuteZ();e.innerHTML=`<div class="bal"><span>Heute gespielt</span><span>${min()} von ${limit()} Minuten</span></div>${Object.entries(FACH).filter(([k])=>fachAn(k)||fMin(k)).map(([k,f])=>`<div class="bal"><span>${f.titel}</span><span>${fMin(k)} von ${flimit()} Minuten</span></div>`).join('')}<button class="klein ek" id="zf" style="margin-top:10px" ${z.e?'disabled':''}>${FREI} Minuten freischalten</button><p class="leise" style="margin-top:8px">${z.e?'Für heute schon freigeschaltet. Morgen geht es wieder.':`Das geht einmal am Tag und gibt jedem Fach ${JEFACH} Minuten dazu.`}</p>`;
+function spielzeit(){laufzeit();const e=$('#sz');if(!e)return;const z=heuteZ();e.innerHTML=`<div class="bal"><span>Heute gespielt</span><span>${min()} von ${limit()} Minuten</span></div>${Object.entries(FACH).filter(([k])=>fachAn(k)||fMin(k)).map(([k,f])=>`<div class="bal"><span>${f.titel}</span><span>${fMin(k)} von ${flimit()} Minuten</span></div>`).join('')}<button class="klein ek" id="zf" style="margin-top:10px" ${z.e?'disabled':''}>${FREI} Minuten freischalten</button><p class="leise" style="margin-top:8px">${z.e?'Für heute schon freigeschaltet. Morgen geht es wieder.':`Das geht einmal am Tag und verteilt sich auf die eingeschalteten Fächer, je Fach ${teil(FREI)} Minuten mehr.`}</p>`;
  $('#zf').onclick=()=>{const z=heuteZ();if(z.e)return;z.e=1;z.x=(z.x||0)+FREI;merk();spielzeit()}}
 
 /* ---------- Autorennen: Gas geben durch schnelles Antippen des Pedals ---------- */
@@ -234,7 +234,7 @@ function eltern(hin){const a=zuf(11,19),c=zuf(11,99),plus=zuf(0,1),z=a*a+(plus?c
  $('#z').onclick=start;$('#gf').onsubmit=e=>{e.preventDefault();const v=zahl($('#gi').value);if(!v)return;if(v===z||pruefz($('#gi').value.trim())==CODE)return elternB(hin);tAch();eltern(hin);$('#gm').textContent='Das stimmt nicht. Hier ist eine neue Aufgabe.'};scrollTo(0,0)}
 function elternB(){const T=Object.values(FACH),st=T.flatMap(f=>f.stand().map(([t,z])=>[`${f.titel}${t?', '+t:''}`,z.filter(([k])=>S.stat[k])])).filter(x=>x[1].length);
 app.innerHTML=kopf('Für Eltern')+`<h2>Spielzeit</h2><div class="kasten" style="margin:0" id="sz"></div>
-<h2>Fächer</h2><p class="leise" style="margin-bottom:8px">Nur eingeschaltete Fächer sind auf der Startseite zu sehen. Beim Ausschalten bleiben Sterne und Lernstand erhalten.</p><div class="kasten" style="margin:0" id="fw"></div>${T.map(f=>f.eltern?.()||'').join('')}
+<h2>Fächer</h2><p class="leise" style="margin-bottom:8px">Nur eingeschaltete Fächer sind auf der Startseite zu sehen. Die Spielzeit von ${GESAMT} Minuten teilt sich gleichmäßig auf sie auf. Beim Ausschalten bleiben Sterne und Lernstand erhalten.</p><div class="kasten" style="margin:0" id="fw"></div>${T.map(f=>f.eltern?.()||'').join('')}
 <h2>Auf Anhieb richtig</h2><p class="leise" style="margin-bottom:8px">Jeweils die letzten 30 Aufgaben</p>${st.length?st.map(([t,z])=>`<p style="font-weight:700;margin:12px 0 6px">${t}</p><div class="kasten" style="margin:0">${z.map(([k,n])=>`<div class="bal"><span>${n}</span><span>${quote(k)}</span></div>`).join('')}</div>`).join(''):'<div class="kasten" style="margin:0">Noch keine Runde gespielt.</div>'}
 <h2>Sterne einlösen</h2><p class="leise" style="margin-bottom:8px">Für echte Belohnungen: Trag ein, was es dafür gab, und zieh die Sterne ab.</p><div class="kasten" style="margin:0" id="el"></div>
 <h2>Spielstand sichern</h2><p class="leise" style="margin-bottom:8px">Legt Sterne, Autos und Lernstand als kleine Datei ab, zum Beispiel über „In Dateien sichern“ in iCloud Drive. Damit lässt sich alles wiederherstellen, auch auf einem neuen Gerät.</p><div class="kasten" style="margin:0" id="si"></div>
