@@ -22,7 +22,7 @@
 - Das Repository ist öffentlich: keine persönlichen Daten, keine Codes
 
 ## Neues Fach
-Datei `faecher/<name>.js`, Inhalt in einem Block `{ … }`, am Ende `fachNeu('<name>',{…})`, wahlweise `faecher/<name>.css` mit Farben unter `[data-fach=<name>]`. version.py bindet beides ein.
+Datei `faecher/<name>.js`, Inhalt in einem Block `{ … }`, am Ende `fachNeu('<name>',{…})`, wahlweise `faecher/<name>.css` mit Farben unter `[data-fach=<name>]`. version.py bindet beides ein. Im Elternbereich erscheint es von selbst unter „Fächer“ und ist zuerst eingeschaltet (`S.fan`).
 
 | Feld | Pflicht | Bedeutung |
 |---|---|---|

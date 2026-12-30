@@ -1,7 +1,7 @@
 'use strict';
 /* Lerngarage, gemeinsamer Kern: Speicher, Sterne, Garage, Rennen, Spielzeit, Elternbereich, Runden, Updates.
    Ein Fach steht in faecher/<name>.js und meldet sich mit fachNeu() an, siehe werkzeug/LIESMICH.md. */
-const VERSION='2.3.0';
+const VERSION='2.4.0';
 const $=s=>document.querySelector(s),app=$('#app');
 const zuf=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),aus=l=>l[zuf(0,l.length-1)];
 const misch=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=zuf(0,i);[l[i],l[j]]=[l[j],l[i]]}return l};
@@ -10,10 +10,12 @@ const misch=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=zuf(0,i);[l[i],l[
 const FACH={};let fach='';
 function fachNeu(k,f){FACH[k]=f;for(const x in f.leer||{})if(!(x in S))S[x]=structuredClone(f.leer[x])}
 const setFach=k=>{if(k!=fach)FACH[fach]?.weg?.();fach=k;document.body.dataset.fach=k};
+// Eltern schalten Fächer frei (S.fan, fehlender Eintrag = an), mindestens eins bleibt an
+const fachAn=k=>!!(S.fan[k]??1),faecher=()=>Object.keys(FACH).filter(fachAn);
 const spieleVon=k=>Object.keys(FACH[k].spiele()).filter(x=>!FACH[k].spiele()[x][3]);
 
 /* ---------- Speicher (nur auf diesem Gerät). SP und vorhandene Felder nie ändern, sonst ist der Spielstand weg ---------- */
-const SP='zahlenstrasse',LEER=()=>Object.assign({ton:true,sterne:0,auto:0,zeit:null,bonus:{},sich:0,renn:null,tag:null,hat:[],klang:'',strecke:'std',kz:'',extra:0,ein:[],autos:[0],tun:{},weg:0,stat:{}},...Object.values(FACH).map(f=>structuredClone(f.leer||{})));
+const SP='zahlenstrasse',LEER=()=>Object.assign({ton:true,sterne:0,auto:0,zeit:null,bonus:{},sich:0,renn:null,tag:null,hat:[],klang:'',strecke:'std',kz:'',extra:0,ein:[],fan:{},autos:[0],tun:{},weg:0,stat:{}},...Object.values(FACH).map(f=>structuredClone(f.leer||{})));
 let S=LEER(),roh={};try{roh=JSON.parse(localStorage.getItem(SP)||'{}');S=Object.assign(S,roh)}catch(e){}
 // ganz alte Spielstände (vor 1.2.0) kannten keinen Kauf: damals freigeschaltete Autos bleiben
 if(!S.autos||!('autos'in roh))S.autos=roh.sterne&&!('autos'in roh)?[...Array(12).keys()].filter(i=>i<=roh.sterne/12):[0];
@@ -106,13 +108,13 @@ if(an)$('#an').onclick=()=>oeffne(an);$('#n').onclick=()=>los(k,thema);$('#h').o
 const oeffne=k=>FACH[fach].oeffne?FACH[fach].oeffne(k):los(k);
 
 /* ---------- Wortlisten im Elternbereich: feste Listen und Themen an/aus (S[an], fehlender Eintrag = std), eigene Listen S[feld] = [{n,w,an}] ----------
-   o: {id, an, fest:[[schlüssel, Name, Text]], std(schlüssel), feld, lies(text), text(wörter), zahl(n), platz, mind (mindestens eins bleibt an), nach()} */
+   o: {id, an, fest:[[schlüssel, Name, Text]], std(schlüssel), feld, lies(text), text(wörter), zahl(n), platz, mind (mindestens eins bleibt an, mindT = Hinweis dazu), nach()} */
 const istAn=(o,k)=>!!(S[o.an][k]??o.std(k));
 const eigL=feld=>(S[feld]||[]).filter(x=>x&&Array.isArray(x.w)&&x.w.length);
 function listen(o,sag=''){const e=$('#'+o.id);if(!e)return;const l=o.feld?S[o.feld]:[];
  e.innerHTML=`<div class="tu">${o.fest.map(([k,n,t])=>`<button data-k="${k}" aria-pressed="${istAn(o,k)}" class="${istAn(o,k)?'an':''}"><span>${n}<small>${t}</small></span><span class="aa">${istAn(o,k)?'an':'aus'}</span></button>`).join('')}${l.map((x,i)=>`<div class="el2"><button data-i="${i}" aria-pressed="${!!x.an}" class="${x.an?'an':''}"><span>${esc(x.n)}<small>${o.zahl(x.w.length)}</small></span><span class="aa">${x.an?'an':'aus'}</span></button><button class="tipp" data-a="${i}">Ändern</button></div>`).join('')}</div><div class="zeile" style="flex-wrap:wrap;margin-top:12px">${o.feld?'<button class="klein ek" data-neu>Neue Liste</button>':''}<span role="status" class="lm">${sag}</span></div><div class="lform"></div>`;
  const fertig=t=>{merk();o.nach?.();listen(o,t)},m=t=>e.querySelector('.lm').textContent=t;
- e.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k,an=istAn(o,k);if(an&&o.mind&&o.fest.filter(x=>istAn(o,x[0])).length<2)return m('Ein Thema muss an bleiben.');S[o.an]={...S[o.an],[k]:an?0:1};fertig('')});
+ e.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k,an=istAn(o,k);if(an&&o.mind&&o.fest.filter(x=>istAn(o,x[0])).length<2)return m(o.mindT||'Ein Thema muss an bleiben.');S[o.an]={...S[o.an],[k]:an?0:1};fertig('')});
  e.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const x=S[o.feld][b.dataset.i];x.an=x.an?0:1;fertig('')});
  const form=i=>{const x=S[o.feld][i];m('');const q=e.querySelector('.lform');q.innerHTML=`<label>Name der Liste<input maxlength="30" autocomplete="off" value="${x?esc(x.n):''}" placeholder="zum Beispiel Lernwörter 3"></label><label>Wörter<textarea autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${o.platz}">${x?esc(o.text(x.w)):''}</textarea></label><div class="zeile" style="flex-wrap:wrap;margin-top:10px"><button class="klein ek" data-sp>Speichern</button><button class="klein" data-ab>Abbrechen</button>${x?'<button class="klein" data-lo>Löschen</button>':''}</div>`;
   q.querySelector('[data-ab]').onclick=()=>listen(o);
@@ -134,17 +136,17 @@ const kopf=t=>`<div class="zeile"><button class="klein" id="z" aria-label="Zurü
 const sternKn=()=>`<button class="klein stern" id="g" aria-label="Garage, ${stn(guth())}">${STERN}${guth()}</button>`;
 function start(){if(neuDa)return neuLaden();if(zu())return sperre();weg();setFach('');const n=guth();
 app.innerHTML=`<div class="zeile"><h1>Lerngarage</h1><span class="fuell"></span>${sternKn()}</div><div class="szene heim">${kulisse(S.strecke||'std')}${autoS(S.auto)}${kzH(meinKz())}</div>
-<div class="fk">${Object.entries(FACH).map(([k,f])=>`<button data-f="${k}" class="${fzu(k)?'fertig':''}"><span class="sy">${f.symbol}</span><span><b>${f.titel}</b><small>${f.unter}</small><small class="z">${fzu(k)?'Für heute geschafft':`Heute noch ${fRest(k)} ${fRest(k)==1?'Minute':'Minuten'}`}</small></span></button>`).join('')}</div>
+<div class="fk">${faecher().map(k=>[k,FACH[k]]).map(([k,f])=>`<button data-f="${k}" class="${fzu(k)?'fertig':''}"><span class="sy">${f.symbol}</span><span><b>${f.titel}</b><small>${f.unter}</small><small class="z">${fzu(k)?'Für heute geschafft':`Heute noch ${fRest(k)} ${fRest(k)==1?'Minute':'Minuten'}`}</small></span></button>`).join('')}</div>
 <button class="spiel" id="g2" style="margin-top:12px;flex-direction:row;align-items:center;min-height:80px">${autoS(S.auto)}<span><b>Meine Garage</b><span>${n?`${stn(n)} für Autos und Tuning`:'Sammle Sterne für Autos und Tuning.'}</span></span></button>
 <button class="spiel" id="rn" style="margin-top:12px;flex-direction:row;align-items:center;min-height:80px"><svg viewBox="0 0 84 64" aria-hidden="true"><path d="M16 60V8" stroke="#1d2a3a" stroke-width="5" stroke-linecap="round"/><path d="M18 8h54v32H18z" fill="#fff" stroke="#1d2a3a" stroke-width="2"/>${[0,1,2].map(y=>[0,1,2,3,4].filter(x=>(x+y)%2==0).map(x=>`<path d="M${18+x*10.8} ${8+y*10.7}h10.800v10.700h-10.800z" fill="#1d2a3a"/>`).join('')).join('')}</svg><span><b>Autorennen</b><span>${rst().g?`${rst().g} von ${GEGNER.length} Gegnern besiegt`:`Fahr gegen ${GEGNER[0][0]}!`}</span></span></button>
 <div class="zeile" style="margin-top:14px"><button class="klein" id="t" aria-pressed="${S.ton}">Ton ${S.ton?'an':'aus'}</button><span class="fuell"></span><button class="klein" id="ub">Update</button><span class="fuell"></span><button class="klein" id="e">Für Eltern</button></div><p class="leise" id="um" role="status" style="text-align:center;margin-top:8px">Version ${VERSION}</p>`;
 laufzeit();app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{fachseite(b.dataset.f);scrollTo(0,0)});$('#g').onclick=$('#g2').onclick=garage;$('#rn').onclick=()=>rennen();$('#e').onclick=()=>eltern();$('#ub').onclick=update;$('#t').onclick=()=>{S.ton=!S.ton;merk();start();tGut()}}
-function fachseite(k){if(neuDa)return neuLaden();if(zu())return sperre();weg();setFach(k);if(fzu(k))return fachZu();const f=FACH[k];
+function fachseite(k){if(neuDa)return neuLaden();if(zu())return sperre();if(!fachAn(k))return start();weg();setFach(k);if(fzu(k))return fachZu();const f=FACH[k];
 app.innerHTML=`<div class="zeile"><button class="klein" id="z" aria-label="Zurück zur Auswahl">←</button><h1 style="font-size:27px">${f.name}</h1><span class="fuell"></span>${sternKn()}</div>${f.szene()}${f.wahl?.()||''}
 <div class="spiele">${Object.entries(f.spiele()).map(([i,[b,t,svg,leer]])=>`<button class="spiel" data-s="${i}">${svg}<span><b>${b}</b><span>${t}</span>${leer?'':restT(i)}</span></button>`).join('')}</div>`;
 laufzeit();f.wahlBind?.();app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>oeffne(b.dataset.s));$('#z').onclick=start;$('#g').onclick=garage}
 // Zeit für ein Fach ist um: andere Fächer anbieten
-function fachZu(){const k=fach,o=Object.keys(FACH).filter(x=>x!=k&&!fzu(x));weg();setFach('');app.innerHTML=`<div class="ende"><p class="gr" style="font-size:40px">${FACH[k].titel} geschafft!</p><p style="font-size:20px;margin:12px 0 20px">Du hast heute ${fMin(k)} Minuten ${FACH[k].titel} geübt, stark! ${o.length?'Jetzt ist etwas anderes dran.':'Morgen geht es weiter.'}</p>${o.length?`<div class="fk">${o.map(x=>`<button data-f="${x}"><span class="sy">${FACH[x].symbol}</span><span><b>${FACH[x].titel}</b><small class="z">Heute noch ${fRest(x)} Minuten</small></span></button>`).join('')}</div>`:''}<div class="reihe"><button class="klein" id="h" style="min-height:56px">Zur Startseite</button></div></div>`;scrollTo(0,0);laufzeit();app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>fachseite(b.dataset.f));$('#h').onclick=start}
+function fachZu(){const k=fach,o=faecher().filter(x=>x!=k&&!fzu(x));weg();setFach('');app.innerHTML=`<div class="ende"><p class="gr" style="font-size:40px">${FACH[k].titel} geschafft!</p><p style="font-size:20px;margin:12px 0 20px">Du hast heute ${fMin(k)} Minuten ${FACH[k].titel} geübt, stark! ${o.length?'Jetzt ist etwas anderes dran.':'Morgen geht es weiter.'}</p>${o.length?`<div class="fk">${o.map(x=>`<button data-f="${x}"><span class="sy">${FACH[x].symbol}</span><span><b>${FACH[x].titel}</b><small class="z">Heute noch ${fRest(x)} Minuten</small></span></button>`).join('')}</div>`:''}<div class="reihe"><button class="klein" id="h" style="min-height:56px">Zur Startseite</button></div></div>`;scrollTo(0,0);laufzeit();app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>fachseite(b.dataset.f));$('#h').onclick=start}
 
 /* ---------- Spielzeit: je Fach und insgesamt, Eltern geben einmal am Tag eine Portion dazu, Entwicklermenü beliebig oft ---------- */
 const GESAMT=30,JEFACH=15,FREI=30,BONUS=5;
@@ -162,7 +164,7 @@ setInterval(()=>{if(document.hidden||Date.now()-aktiv>60000||$('.sperre')||$('#g
 function laufzeit(){const l=limit(),g=Math.min(min(),l),r=(fach?1-fSek(fach)/60/flimit():1),q=1-zeitS()/60/l;$('#lz i').style.width=Math.min(100,(1-(fach?Math.min(r,q):q))*100)+'%';$('#lz').className=(fach?fRest(fach):Math.ceil(l-zeitS()/60))<=5?'bald':'';
 $('#lz span').textContent=fach?`${FACH[fach].titel}: ${fMin(fach)} von ${flimit()} · Heute: ${g} von ${l} Minuten`:`Heute gespielt: ${g} von ${l} Minuten`}
 function sperre(){weg();setFach('');laufzeit();app.innerHTML=`<div class="ende sperre"><p class="gr" style="font-size:40px">Für heute geschafft!</p><p style="font-size:20px;margin-top:12px">Du hast heute ${min()} Minuten gespielt, stark! Morgen geht es weiter.</p>${autoS(S.auto,false,'a')}${kzH(meinKz())}<div class="reihe"><button class="klein" id="wt" style="min-height:56px">Für Eltern</button></div></div>`;scrollTo(0,0);$('#wt').onclick=()=>eltern()}
-function spielzeit(){laufzeit();const e=$('#sz');if(!e)return;const z=heuteZ();e.innerHTML=`<div class="bal"><span>Heute gespielt</span><span>${min()} von ${limit()} Minuten</span></div>${Object.entries(FACH).map(([k,f])=>`<div class="bal"><span>${f.titel}</span><span>${fMin(k)} von ${flimit()} Minuten</span></div>`).join('')}<button class="klein ek" id="zf" style="margin-top:10px" ${z.e?'disabled':''}>${FREI} Minuten freischalten</button><p class="leise" style="margin-top:8px">${z.e?'Für heute schon freigeschaltet. Morgen geht es wieder.':`Das geht einmal am Tag und gibt jedem Fach ${JEFACH} Minuten dazu.`}</p>`;
+function spielzeit(){laufzeit();const e=$('#sz');if(!e)return;const z=heuteZ();e.innerHTML=`<div class="bal"><span>Heute gespielt</span><span>${min()} von ${limit()} Minuten</span></div>${Object.entries(FACH).filter(([k])=>fachAn(k)||fMin(k)).map(([k,f])=>`<div class="bal"><span>${f.titel}</span><span>${fMin(k)} von ${flimit()} Minuten</span></div>`).join('')}<button class="klein ek" id="zf" style="margin-top:10px" ${z.e?'disabled':''}>${FREI} Minuten freischalten</button><p class="leise" style="margin-top:8px">${z.e?'Für heute schon freigeschaltet. Morgen geht es wieder.':`Das geht einmal am Tag und gibt jedem Fach ${JEFACH} Minuten dazu.`}</p>`;
  $('#zf').onclick=()=>{const z=heuteZ();if(z.e)return;z.e=1;z.x=(z.x||0)+FREI;merk();spielzeit()}}
 
 /* ---------- Autorennen: Gas geben durch schnelles Antippen des Pedals ---------- */
@@ -229,15 +231,16 @@ function sicherung(text='',vorher){const e=$('#si');if(!e)return;const alt=S.sic
 /* ---------- Rechenaufgabe vor dem Elternbereich, bei jedem Öffnen und nach jedem Fehler neu ---------- */
 function eltern(hin){const a=zuf(11,19),c=zuf(11,99),plus=zuf(0,1),z=a*a+(plus?c:-c);
  weg();setFach('');laufzeit();app.innerHTML=`<div class="zeile"><button class="klein" id="z" aria-label="Zurück">←</button><h1>Nur für Eltern</h1></div><form class="kasten" id="gf" style="text-align:center"><p>${hin?'Hier stellt ein Erwachsener deine Wörter ein. ':''}Bitte ausrechnen:</p><p class="rechnung" style="margin-top:12px">${a}² ${plus?'+':'−'} ${c}</p><input id="gi" class="gi" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Ergebnis"><button class="haupt" style="margin-top:14px">Öffnen</button><p id="gm" role="status" style="min-height:28px;margin-top:12px;font-weight:600"></p></form>`;
- $('#z').onclick=start;$('#gf').onsubmit=e=>{e.preventDefault();const v=zahl($('#gi').value);if(!v)return;if(v===z)return elternB(hin);tAch();eltern(hin);$('#gm').textContent='Das stimmt nicht. Hier ist eine neue Aufgabe.'};scrollTo(0,0)}
+ $('#z').onclick=start;$('#gf').onsubmit=e=>{e.preventDefault();const v=zahl($('#gi').value);if(!v)return;if(v===z||pruefz($('#gi').value.trim())==CODE)return elternB(hin);tAch();eltern(hin);$('#gm').textContent='Das stimmt nicht. Hier ist eine neue Aufgabe.'};scrollTo(0,0)}
 function elternB(){const T=Object.values(FACH),st=T.flatMap(f=>f.stand().map(([t,z])=>[`${f.titel}${t?', '+t:''}`,z.filter(([k])=>S.stat[k])])).filter(x=>x[1].length);
-app.innerHTML=kopf('Für Eltern')+`<h2>Spielzeit</h2><div class="kasten" style="margin:0" id="sz"></div>${T.map(f=>f.eltern?.()||'').join('')}
+app.innerHTML=kopf('Für Eltern')+`<h2>Spielzeit</h2><div class="kasten" style="margin:0" id="sz"></div>
+<h2>Fächer</h2><p class="leise" style="margin-bottom:8px">Nur eingeschaltete Fächer sind auf der Startseite zu sehen. Beim Ausschalten bleiben Sterne und Lernstand erhalten.</p><div class="kasten" style="margin:0" id="fw"></div>${T.map(f=>f.eltern?.()||'').join('')}
 <h2>Auf Anhieb richtig</h2><p class="leise" style="margin-bottom:8px">Jeweils die letzten 30 Aufgaben</p>${st.length?st.map(([t,z])=>`<p style="font-weight:700;margin:12px 0 6px">${t}</p><div class="kasten" style="margin:0">${z.map(([k,n])=>`<div class="bal"><span>${n}</span><span>${quote(k)}</span></div>`).join('')}</div>`).join(''):'<div class="kasten" style="margin:0">Noch keine Runde gespielt.</div>'}
 <h2>Sterne einlösen</h2><p class="leise" style="margin-bottom:8px">Für echte Belohnungen: Trag ein, was es dafür gab, und zieh die Sterne ab.</p><div class="kasten" style="margin:0" id="el"></div>
 <h2>Spielstand sichern</h2><p class="leise" style="margin-bottom:8px">Legt Sterne, Autos und Lernstand als kleine Datei ab, zum Beispiel über „In Dateien sichern“ in iCloud Drive. Damit lässt sich alles wiederherstellen, auch auf einem neuen Gerät.</p><div class="kasten" style="margin:0" id="si"></div>
 <h2>So übt das Spiel</h2><div class="kasten leise" style="margin:0">${T.map(f=>`<p style="margin-bottom:10px"><b>${f.titel}:</b> ${f.hilfe}</p>`).join('')}<p>Je Spiel bringen am Tag höchstens ${TAGMAX} Aufgaben Sterne, damit abgewechselt wird. Es gibt keinen Zeitdruck und keine Minuspunkte. Der Spielstand liegt nur auf diesem Gerät und in deinen Sicherungen.</p></div>
 <div class="reihe" style="justify-content:flex-start"><button class="klein" id="r">Spielstand löschen</button></div><p class="leise" id="ve" style="margin-top:14px">Version ${VERSION}<span id="off"></span></p>`;offline();
-$('#z').onclick=start;for(const f of T)f.elternBind?.();einloesen();sicherung();spielzeit();versteckt();let s=false;$('#r').onclick=()=>{if(!s){s=true;$('#r').textContent='Wirklich alles löschen? Noch einmal tippen';return}{const z=S.zeit,x=S.sich;S=LEER();S.zeit=z;S.sich=x}merk();strecke();elternB()};scrollTo(0,0)}
+$('#z').onclick=start;for(const f of T)f.elternBind?.();listen({id:'fw',an:'fan',fest:Object.entries(FACH).map(([k,f])=>[k,f.titel,f.unter]),std:()=>1,mind:1,mindT:'Ein Fach muss an bleiben.',nach:spielzeit});einloesen();sicherung();spielzeit();versteckt();let s=false;$('#r').onclick=()=>{if(!s){s=true;$('#r').textContent='Wirklich alles löschen? Noch einmal tippen';return}{const z=S.zeit,x=S.sich;S=LEER();S.zeit=z;S.sich=x}merk();strecke();elternB()};scrollTo(0,0)}
 
 /* ---------- Offline und Updates: neue Fassung wird im Hintergrund geholt, der Spielstand bleibt ---------- */
 const CACHE='zahlenstrasse-'+VERSION,SW=location.protocol.startsWith('http')&&navigator.serviceWorker;let neuDa=false,sofort=false;
