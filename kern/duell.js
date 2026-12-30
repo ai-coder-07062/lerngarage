@@ -10,7 +10,7 @@ const rnoch=()=>rfrei()<=0?`Für heute sind alle ${rtag()} Rennen gefahren. Morg
 /* ---------- Renncode: 6 Zeichen aus Zeit (Hundertstel, 13 Bit), Auto (4), PS (6) und Prüfzahl (7).
    Aufbau, ABC und PSW nie ändern, sonst passen Codes zwischen zwei Versionen nicht mehr ---------- */
 const ABC='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-const PSW=[...new Set([75,110,140,150,180,220,300,600].flatMap(b=>[0,40,60,100,140,160,200].map(t=>b+t)))].sort((a,b)=>a-b);
+const PSW=[...new Set([75,110,140,150,180,220,300,600].flatMap(b=>[0,40,60,100,140,160,200].map(t=>b+t)))].sort((a,b)=>a-b).concat([0,40,60,100,140,160,200].map(t=>1000+t)); // Neues nur hinten anfügen, höchstens 64
 const streu=x=>{x=Math.imul(x^x>>>15,0x2c1b3c6d);x=Math.imul(x^x>>>12,0x297a2d39);return(x^x>>>15)>>>0};
 function codeAus(t,auto,p){const h=Math.round(t*100),i=PSW.reduce((b,x,j)=>Math.abs(x-p)<Math.abs(PSW[b]-p)?j:b,0);if(!(h>0&&h<8192))return'';
  const n=h|auto<<13|i<<17,c=streu(n+7)&127,x=(n^streu(c+99)&0x7fffff)+c*2**23;let s='';for(let j=0;j<6;j++)s+=ABC[Math.floor(x/32**j)%32];return s.slice(0,3)+'-'+s.slice(3)}

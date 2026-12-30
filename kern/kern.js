@@ -1,7 +1,7 @@
 'use strict';
 /* Lerngarage, gemeinsamer Kern: Speicher, Sterne, Garage, Rennen, Spielzeit, Elternbereich, Runden, Updates.
    Ein Fach steht in faecher/<name>.js und meldet sich mit fachNeu() an, siehe werkzeug/LIESMICH.md. */
-const VERSION='2.7.0';
+const VERSION='2.8.0';
 const $=s=>document.querySelector(s),app=$('#app');
 const zuf=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),aus=l=>l[zuf(0,l.length-1)];
 const misch=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=zuf(0,i);[l[i],l[j]]=[l[j],l[i]]}return l};
@@ -67,8 +67,9 @@ gross:['M4 29V8Q5 1 11 1H48Q51 1 54 4L61 12 71 14Q77 15 77 21V29Z','M9 13V6H23V1
 sport:['M3 30V22Q4 18 12 17L26 15 36 9Q38 8 42 8H48Q52 8 56 11L64 17 73 19Q78 20 78 25V30ZM1 12H13V15H9V19H5V15H1Z','M32 16L39 11H47Q50 11 52 12L57 16Z'],
 bus:['M4 30V6Q4 2 9 2H62Q67 2 69 6L75 18Q77 20 77 24V30Z','M9 15V7H22V15ZM25 15V7H38V15ZM41 15V7H54V15ZM57 15V7H64L69 15Z'],
 pickup:['M3 30V16H34V5Q34 3 37 3H50Q53 3 55 5L62 14 72 16Q77 17 77 22V30Z','M38 14V7H49L56 14Z'],
+esuv:['M4 29V14Q4 10 8 8L17 4Q21 2 26 2H43Q48 2 52 5L61 12 72 15Q77 16.500 77 21V29Z','M12 13L20 6.500H31V13ZM34 13V6H43Q46 6 48 8L54 13Z'],
 renn:['M2 28L5 20H24L29 15H39L43 19 70 23 78 27V30H2ZM1 9H13V13H9V21H5V13H1Z','M31 13A5 5 0 0 1 41 13L41 16H31Z']};
-const AUTOS=[['Kleiner Flitzer','klein','#d8352a'],['Limousine','limo','#2267c4'],['Kombi','kombi','#2c8a57'],['Schulbus','bus','#eda400'],['Raubein','gross','#6b7685'],['Sportflitzer','sport','#ee6a1f'],['Pick-up','pickup','#7a4bb5'],['Dicker Brummer','gross','#2a2f38'],['Reisekombi','kombi','#0f94a0'],['Rennwagen','renn','#d8352a'],['Sportpfeil','sport','#9aa7b4'],['Superrenner','renn','#d6a010']];
+const AUTOS=[['Kleiner Flitzer','klein','#d8352a'],['Limousine','limo','#2267c4'],['Kombi','kombi','#2c8a57'],['Schulbus','bus','#eda400'],['Raubein','gross','#6b7685'],['Sportflitzer','sport','#ee6a1f'],['Pick-up','pickup','#7a4bb5'],['Dicker Brummer','gross','#2a2f38'],['Reisekombi','kombi','#0f94a0'],['Rennwagen','renn','#d8352a'],['Sportpfeil','sport','#9aa7b4'],['Superrenner','renn','#d6a010'],['Eisblitz','esuv','#4f7fc4']];
 const STERN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.600 7 .8-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.8z" fill="#ffc72e" stroke="#a87700" stroke-width="1.500" stroke-linejoin="round"/></svg>';
 /* ---------- Autos kaufen und tunen: verdiente Sterne (S.sterne) minus ausgegebene (S.weg) ---------- */
 const guth=()=>S.sterne+(S.extra||0)-(S.weg||0),stn=n=>`${n} ${n==1?'Stern':'Sterne'}`;

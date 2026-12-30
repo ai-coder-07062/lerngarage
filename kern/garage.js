@@ -3,7 +3,7 @@
 
 /* ---------- Teile: [Schlüssel, Name, Preis, Reiter, Gruppe, PS]. Von einer Gruppe ist immer nur ein Teil an.
    Im Spielstand steht je Auto S.tun[auto][Schlüssel] = 1 (an) oder 2 (gekauft, aus). Schlüssel nie umbenennen. ---------- */
-const PREIS=[0,80,100,120,160,200,240,280,320,400,500,800],LACKPREIS=4;
+const PREIS=[0,80,100,120,160,200,240,280,320,400,500,800,1000],LACKPREIS=4;
 const TEILE=[
 ['l_metal','Metallic-Lack',12,'lack','finish'],['l_matt','Matt-Lack',12,'lack','finish'],['l_cham','Chamäleon-Lack',30,'lack','finish'],
 ['z_schwarz','Unten schwarz',15,'lack','zwei'],['z_weiss','Unten weiß',15,'lack','zwei'],['z_gelb','Unten gelb',15,'lack','zwei'],['streifen','Rallyestreifen',6,'lack','streifen'],
@@ -19,8 +19,8 @@ const TEIL=Object.fromEntries(TEILE.map(x=>[x[0],x]));
 const LACK=['#d8352a','#ee6a1f','#ffc72e','#1f8a5f','#0f94a0','#2267c4','#7a4bb5','#d6458b','#2a2f38','#f2f4f5'],LNAME=['Rot','Orange','Gelb','Grün','Türkis','Blau','Lila','Pink','Schwarz','Weiß'];
 const FARBE={z_schwarz:'#20262e',z_weiss:'#f4f6f7',z_gelb:'#ffc72e',b_rot:'#e0291d',b_gelb:'#ffc72e',b_blau:'#2f7df0',b_gruen:'#25b35c',licht:['#19d3ff','#d8f9ff'],bl_rot:['#ff3b30','#ffd9d6'],bl_gruen:['#2fe06a','#dcffe7'],bl_lila:['#b05cff','#f0dfff'],bl_gold:['#ffb800','#fff2c4'],sw_blau:'#6fc3ff',sw_gelb:'#ffd21f',sw_gruen:'#5cf08a'};
 // Lage der Anbauteile je Karosserie: Heckspoiler, Dachmitte, Motorhaube
-const PSB={klein:75,limo:150,kombi:140,bus:110,gross:220,sport:300,pickup:180,renn:600},HECK={klein:[11,16],limo:[9,15],kombi:[8,5],gross:[8,2],bus:[8,3],pickup:[7,17]};
-const DACH={klein:[39,3],limo:[41,4],kombi:[30,4],gross:[30,1],sport:[45,8],bus:[36,2],pickup:[44,3]},HAUBE={klein:[66,16],limo:[67,15],kombi:[67,15],gross:[66,13],sport:[67,17.5],pickup:[67,15]};
+const PSB={klein:75,limo:150,kombi:140,bus:110,gross:220,sport:300,pickup:180,renn:600,esuv:1000},HECK={klein:[11,16],limo:[9,15],kombi:[8,5],gross:[8,2],bus:[8,3],pickup:[7,17],esuv:[9,8]};
+const DACH={klein:[39,3],limo:[41,4],kombi:[30,4],gross:[30,1],sport:[45,8],bus:[36,2],pickup:[44,3],esuv:[35,2]},HAUBE={klein:[66,16],limo:[67,15],kombi:[67,15],gross:[66,13],sport:[67,17.5],pickup:[67,15],esuv:[67,15]};
 const passt=(k,f)=>{const g=TEIL[k][4];return g=='spoiler'?!!HECK[f]:k=='blaulicht'?true:g=='dach'?!!DACH[f]:g=='hutze'?!!HAUBE[f]:g=='glas'?f!='renn':true};
 
 const meine=()=>S.autos,tune=i=>S.tun[i]||(S.tun[i]={});
@@ -48,8 +48,8 @@ function radG(x,r,t,grau){const y=31,q=r-1.8,rad=dran(t,'rad'),br=dran(t,'bremse
  :rad=='r_viel'?kreis(q,'#39424c')+sattel+str(12,'#e6ecf0',.7)+kreis(1.6,'#e6ecf0')+`<circle cx="${x}" cy="${y}" r="${q}" fill="none" stroke="#e6ecf0" stroke-width=".9"/>`
  :rad=='r_turbine'?kreis(q,'#c6d0d8')+sattel+`<path d="${um(7,a=>`M${P(a,1.2)}Q${P(a+.1,q*.7)} ${P(a+.75,q)}L${P(a+.35,q)}Q${P(a-.2,q*.6)} ${P(a,1.2)}Z`)}" fill="#2f3944"/>`+kreis(1.4,'#2267c4')
  :rad=='r_gold'?kreis(q,'#8a5f00')+sattel+str(6,'#ffd34d',2)+`<circle cx="${x}" cy="${y}" r="${q}" fill="none" stroke="#ffd34d" stroke-width="1"/>`+kreis(1.7,'#fff0b8')
- :sattel+kreis(3,'#cfd8e0'))}
-function autoG(i,grau,t0=S.tun[i]||{}){const[,f,c0]=AUTOS[i],[k,w]=FORM[f],r=f=='gross'||f=='renn'?8:7,t=grau?{}:t0,c=t.lack||c0,an=x=>t[x]==1&&passt(x,f),D=g=>{const x=dran(t,g);return x&&passt(x,f)?x:''},tb=turbo(t),fin=D('finish'),zw=D('zwei'),bo=FARBE[D('boden')],sw=FARBE[D('schein')],sp=D('spoiler'),da=D('dach'),gl=D('glas'),hell=/^#(ff|f2|ee|ed|e9|dc)/.test(zw?FARBE[zw]:c)||zw=='z_weiss';
+ :t.nacht?kreis(q,'#39424d')+sattel+str(8,'#9aa7b4',.9)+kreis(1.7,'#19d3ff'):sattel+kreis(3,'#cfd8e0'))}
+function autoG(i,grau,t0=S.tun[i]||{}){const[,f,c0]=AUTOS[i],[k,w]=FORM[f],r=f=='gross'||f=='renn'||f=='esuv'?8:7,t=grau?{}:f=='esuv'?{...t0,nacht:1}:t0,c=t.lack||c0,an=x=>t[x]==1&&passt(x,f),D=g=>{const x=dran(t,g);return x&&passt(x,f)?x:''},tb=turbo(t),fin=D('finish'),zw=D('zwei'),bo=FARBE[D('boden')],sw=FARBE[D('schein')],sp=D('spoiler'),da=D('dach'),gl=D('glas'),hell=/^#(ff|f2|ee|ed|e9|dc)/.test(zw?FARBE[zw]:c)||zw=='z_weiss';
  let s=bo?`<ellipse cx="40" cy="37" rx="37" ry="4.500" fill="${bo[0]}" opacity=".75"/><ellipse cx="40" cy="37" rx="24" ry="2.500" fill="${bo[1]}"/>`:'';
  if(tb)s+=`<path d="M4 24L${-3-tb*4} 26.500 4 29Z" fill="#ff7a1a"/><path d="M4 25L${-tb*3} 26.500 4 28Z" fill="#ffe14d"/>`;
  s+=`<g${an('tief')?' transform="translate(0 2.500)"':''}>`;
@@ -59,6 +59,7 @@ function autoG(i,grau,t0=S.tun[i]||{}){const[,f,c0]=AUTOS[i],[k,w]=FORM[f],r=f==
  s+=`<path d="${k}" fill="${grau?'#c3ced8':fin=='l_cham'?'url(#v-cham)':c}"/>`;
  if(zw)s+=`<path d="M0 ${f=='renn'?23.500:21}H80V31H0Z" fill="${FARBE[zw]}" clip-path="url(#u-${f})"/>`;
  if(!grau)s+=fin=='l_matt'?`<path d="${k}" fill="#777d84" opacity=".28"/>`:`<path d="${k}" fill="url(#v-${fin=='l_metal'?'metal':'glanz'})"/>`;
+ if(f=='esuv'&&!grau)s+='<path d="M4 25.500H77V29H4Z" fill="#20262e"/><path d="M29 25H51" stroke="#19d3ff" stroke-width="1.200" stroke-linecap="round"/><path d="M41 15l-5 5h3.500l-1.500 4 5-5.500h-3.500l2-3.500z" fill="#fff"/><path d="M4 14h3.500v5H4z" fill="#e0291d"/>';
  if(an('hutze')){const[x,y]=HAUBE[f];s+=`<path d="M${x-7} ${y+.5}q3-4 7-4h2v5z" fill="#20262e"/><path d="M${x+.6} ${y-2.700}h1.500v2.500h-1.500z" fill="#8d99a6"/>`}
  if(an('streifen'))s+=`<path d="M${f=='renn'?22:9} 23.500H${f=='renn'?66:71}" stroke="${hell?'#d8352a':'#fff'}" stroke-width="3"/>`;
  s+=`<path d="${w}" fill="${grau?'#dfe6ec':f=='renn'?'#1450a3':gl=='g_dunkel'?'#26313d':gl?'url(#v-spiegel)':'#d9f1ff'}"/>`;
