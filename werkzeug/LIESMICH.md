@@ -8,6 +8,8 @@
 | faecher/mathe.js | Zahlenstraße | nur Mathe |
 | faecher/deutsch.js, deutsch.css | Wortwerkstatt, Wortlisten in TH, MEHR und SAETZE, Schullisten in LW, Diktatsätze in DIKTAT, Wortgrenzen in KLEBT | nur Deutsch |
 | faecher/englisch.js, englisch.css | Wörterfahrt, Themen und Wörter in TH | nur Englisch |
+| ton/ | Aufnahmen für Geräte ohne Sprachausgabe (iOS 15 vom Home-Bildschirm), nie von Hand ändern | |
+| werkzeug/toene.py | erzeugt fehlende Aufnahmen, Aufruf steht oben in der Datei | nach neuen eingebauten Wörtern; weitere Wörter in werkzeug/toene_extra.txt |
 | werkzeug/version.py | setzt die Version, trägt alle Dateien in index.html und sw.js ein | |
 | werkzeug/pruefen.py | spielt alles automatisch durch | neue Bedienarten in LOES ergänzen |
 | woerter/ | Hinweis für die frühere eigene Wörter-App | |
@@ -40,6 +42,7 @@ Datei `faecher/<name>.js`, Inhalt in einem Block `{ … }`, am Ende `fachNeu('<n
 | oeffne(spiel) | | eigene Zwischenseite vor `los(spiel, thema)` |
 | nach(gut), weg() | | nach jeder Aufgabe, Aufräumen beim Verlassen |
 | vorlesen() | | `[Testsatz, Stimme]` für „Vorlesen testen“ im Elternbereich; gesprochen wird immer über `vorlesen()` im Kern, nie direkt |
+| toene(), eigeneT() | mit vorlesen() | `[Sprache, Texte]`: alles fest eingebaute zum Aufnehmen, eigene Wörter des Kindes |
 | eltern(), elternBind(), vorLaden() | | eigener Teil im Elternbereich |
 
 Fertig nutzbar aus dem Kern: `listen(o)` für Listen und Themen im Elternbereich (an/aus, eigene Listen), `tasten()` mit `A.f`, `A.akt`, `A.zeig`, `A.pruef` für Zahleneingaben, `autoS`, `misch`, `zuf`, `aus`, `ton`, `kopf`.

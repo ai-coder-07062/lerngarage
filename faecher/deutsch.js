@@ -187,10 +187,10 @@ document.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const t=e.key=='
 const uhrH=ms=>{$('#uh').innerHTML=`<div class="uhr"><i style="animation-duration:${ms}ms"></i></div>`;$('#uh').style.cssText='width:100%;display:grid;justify-items:center'};
 function zBlitz(){const W=A.wort,V=A.vor||'',kat=R.k=='eigen'?'eigen':'blitz',sag=()=>sprich(V?V+' '+W:W);A.txt='';A.zeigt=false;
 // Diktat: das Wort nur vorlesen, nie zeigen. Ohne Stimme bleibt nur das Zeigen
-const diktat=S.hoeren&&!!stimme;
+const hb=hoerbar(V?V+' '+W:W,stimme),diktat=S.hoeren&&hb;
 $('#bu').innerHTML=werk('',Math.max(W.length+1,8));
 const feld=()=>{$('#kz').innerHTML=h(A.txt)+'<span class="c"></span>'};
-const knoepfe=()=>{$('#me').className='meld';$('#me').innerHTML=`<div class="kn">${diktat?'':'<button class="klein" id="nz">Noch mal zeigen</button>'}${stimme?`<button class="klein" id="nh">${diktat?'Noch mal anhören':'Anhören'}</button>`:''}</div>`;if(!diktat)$('#nz').onclick=blitz;if(stimme)$('#nh').onclick=sag};
+const knoepfe=()=>{$('#me').className='meld';$('#me').innerHTML=`<div class="kn">${diktat?'':'<button class="klein" id="nz">Noch mal zeigen</button>'}${hb?`<button class="klein" id="nh">${diktat?'Noch mal anhören':'Anhören'}</button>`:''}</div>`;if(!diktat)$('#nz').onclick=blitz;if(hb)$('#nh').onclick=sag};
 const schreib=()=>{clearTimeout(uhr);A.zeigt=false;$('#uh').innerHTML='';$('#fr').textContent=diktat?V?`Schreib das Wort. „${V}“ lässt du weg.`:'Schreib das Wort, das du hörst.':'Schreib das Wort.';feld()};
 const blitz=()=>{clearTimeout(uhr);const ms=1700+W.length*170;A.zeigt=true;$('#fr').textContent='Schau genau hin!';$('#kz').textContent=W;uhrH(ms);uhr=setTimeout(schreib,ms)};
 const auf=t=>{if(t=='OK')return pruef();if(t=='⌫')A.txt=A.txt.slice(0,-1);else if(A.txt.length<W.length+V.length+4)A.txt+=t;feld()};
@@ -208,7 +208,7 @@ const abst=(a,b)=>{let v=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i
 function zuord(z,t){const F=.6,k=(a,b)=>a==b?0:.1+.9*abst(a,b)/Math.max(a.length,b.length),D=[...Array(z.length+1)].map((_,i)=>[...Array(t.length+1)].map((_,j)=>(i+j)*F));
 for(let i=1;i<=z.length;i++)for(let j=1;j<=t.length;j++)D[i][j]=Math.min(D[i-1][j]+F,D[i][j-1]+F,D[i-1][j-1]+k(z[i-1],t[j-1]));
 const o=Array(z.length).fill('');let i=z.length,j=t.length;while(i&&j){if(Math.abs(D[i][j]-D[i-1][j]-F)<1e-9)i--;else if(Math.abs(D[i][j]-D[i-1][j-1]-k(z[i-1],t[j-1]))<1e-9)o[--i]=t[--j];else j--}return o}
-function zDikt(){const Z=A.s.slice(0,-1),P=A.s.slice(-1),hoer=S.hoeren&&!!stimme,sag=()=>sprich(A.s,.65);A.txt='';A.zeigt=false;A.slots=null;
+function zDikt(){const Z=A.s.slice(0,-1),P=A.s.slice(-1),hoer=S.hoeren&&hoerbar(A.s,stimme),sag=()=>sprich(A.s,.65);A.txt='';A.zeigt=false;A.slots=null;
 $('#bu').innerHTML=werk('',8).replace('class="kz"','class="kz satzk"').replace(/style="font-size[^"]*"/,'');
 const c='<span class="c"></span>',feld=()=>{$('#kz').innerHTML=A.slots?A.slots.map((x,i)=>i==A.akt?`<span class="jz">${h(A.txt)}${c}</span>`:`<span class="${x.ok?'r':'f'}">${h(x.ok||x.zu?x.z:x.t||'_')}</span>`).join(' ')+P:h(A.txt)+c+`<span class="leise">${P}</span>`};
 const kn=t=>{$('#me').innerHTML=`<div>${t?h(t):''}<div class="kn" ${t?'style="margin-top:8px"':''}><button class="klein" id="nn">${hoer?'Noch mal anhören':'Noch mal zeigen'}</button></div></div>`;$('#nn').onclick=hoer?sag:blitz};
@@ -249,6 +249,9 @@ for(const a of [...alt,...neu]){const w=a.wort||a.s;if(da.has(w))continue;da.add
 zeige:()=>(A.art=='dikt'?zDikt:A.art=='luecke'?zLuecke:A.art=='satz'?zSatz:A.art=='blitz'?zBlitz:zTeil)(),
 nach(gut){const k=kenn(A);S.ub=S.ub.filter(x=>x!=k);if(!gut)S.ub=[...S.ub,k].slice(-60)},
 weg(){clearTimeout(uhr);stumm()},
+// alles, was fest eingebaut vorgelesen wird: Vorlage für die Aufnahmen (werkzeug/toene.py)
+toene:()=>['de',[...new Set([...[...BLITZ.map(wort=>({wort})),...Object.values(LW).flatMap(x=>x[1]).map(wortA)].map(a=>(a.vor?a.vor+' ':'')+a.wort),...DIKTAT,'Hallo! Das Vorlesen funktioniert.'])]],
+eigeneT:()=>['de',S.dlisten.flatMap(x=>x.w).map(w=>{const a=wortA(w);return(a.vor?a.vor+' ':'')+a.wort})],
 vorlesen(){suchS();return['Hallo! Das Vorlesen funktioniert.',stimme]},
 stand:()=>[['',[...Object.entries(TH).map(([k,t])=>[k,t[0]]),['satz','Groß- und Kleinschreibung'],['luecke','Wortgrenzen'],['dikt','Satzdiktat'],['blitz','Blitzwörter'],['eigen','Eigene Lernwörter']]]],
 eltern(){const u=[...new Set(S.ub.filter(x=>'bt'.includes(x[0])).map(x=>x[0]=='b'?x.slice(2):(ALLE.find(a=>kenn(a)==x)||{}).wort).filter(Boolean))].slice(-24);umzug();return`<h2>Deutsch: Wortlisten</h2><p class="leise" style="margin-bottom:8px">Geübt werden nur die Listen, die an sind. Tippe eine Liste an, um sie umzuschalten. In eigenen Listen steht ein Wort je Zeile oder mit Komma getrennt. Geschrieben wird nur das Wort, „der“, „die“, „das“ und „sich“ davor werden mit vorgelesen.</p><div class="kasten" style="margin:0" id="dl"></div>${u.length?`<h2>Diese Wörter sitzen noch nicht</h2><div class="kasten" style="margin:0">${u.map(h).join(', ')}</div>`:''}`},

@@ -1,0 +1,1 @@
+# weitere Wörter zum Aufnehmen, je Zeile Sprache|Text, zum Beispiel: de|die Wiese

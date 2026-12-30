@@ -1,7 +1,7 @@
 'use strict';
 /* Lerngarage, gemeinsamer Kern: Speicher, Sterne, Garage, Rennen, Spielzeit, Elternbereich, Runden, Updates.
    Ein Fach steht in faecher/<name>.js und meldet sich mit fachNeu() an, siehe werkzeug/LIESMICH.md. */
-const VERSION='2.5.1';
+const VERSION='2.6.0';
 const $=s=>document.querySelector(s),app=$('#app');
 const zuf=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),aus=l=>l[zuf(0,l.length-1)];
 const misch=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=zuf(0,i);[l[i],l[j]]=[l[j],l[i]]}return l};
@@ -25,26 +25,35 @@ const zaehl=(k,ok)=>{S.stat[k]=((S.stat[k]||'')+(ok?'1':'0')).slice(-30)};
 const quote=k=>{const s=S.stat[k];return s?`${[...s].filter(x=>x=='1').length} von ${s.length}`:''};
 
 /* ---------- Töne ---------- */
-let ac;function ton(l){if(!S.ton)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state=='suspended')ac.resume();l.forEach(([f,t,d,ty,f2])=>{const o=ac.createOscillator(),g=ac.createGain(),z=ac.currentTime+t;o.type=ty||'triangle';o.frequency.setValueAtTime(f,z);if(f2)o.frequency.exponentialRampToValueAtTime(f2,z+d);g.gain.setValueAtTime(.0001,z);g.gain.exponentialRampToValueAtTime(ty?.07:.16,z+.02);g.gain.exponentialRampToValueAtTime(.0001,z+d);o.connect(g).connect(ac.destination);o.start(z);o.stop(z+d+.02)})}catch(e){}}
+let ac;function ton(l){if(!S.ton)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!='running')ac.resume();l.forEach(([f,t,d,ty,f2])=>{const o=ac.createOscillator(),g=ac.createGain(),z=ac.currentTime+t;o.type=ty||'triangle';o.frequency.setValueAtTime(f,z);if(f2)o.frequency.exponentialRampToValueAtTime(f2,z+d);g.gain.setValueAtTime(.0001,z);g.gain.exponentialRampToValueAtTime(ty?.07:.16,z+.02);g.gain.exponentialRampToValueAtTime(.0001,z+d);o.connect(g).connect(ac.destination);o.start(z);o.stop(z+d+.02)})}catch(e){}}
 const tStd=()=>ton([[523,0,.14],[784,.11,.26]]),tAch=()=>ton([[260,0,.2]]),tFest=()=>ton([[523,0,.15],[659,.13,.15],[784,.26,.15],[1047,.39,.4]]);
 
 /* ---------- Vorlesen (Stimme des Geräts), gemeinsam für alle Fächer. Eigenheiten älterer iPhones:
    - ohne vorherigen Fingertipp wird Sprache stumm verworfen: der erste Tipp gibt sie mit einem leeren Text frei
    - Sprechen direkt nach dem Abbrechen wird verschluckt: abgebrochen wird nur, wenn etwas läuft, danach kurz warten
-   - Stimmenliste manchmal leer oder Stimme nicht geladen: dann nur mit der Sprache versuchen ---------- */
-const VL=window.speechSynthesis,IOS=/iP(hone|ad|od)/.test(navigator.userAgent);let vlU=0,vlAb=-1e9,vlT=null,vlFrei=-1e9;
-const stimmen=l=>{try{const v=VL.getVoices();return v.length||!IOS?v.filter(x=>x.lang.toLowerCase().startsWith(l.slice(0,2))):[{lang:l,name:'Standardstimme',ersatz:1}]}catch(e){return[]}};
-function stumm(){clearTimeout(vlU);vlT=null;try{if(VL&&(VL.speaking||VL.pending)){VL.cancel();vlAb=performance.now()}}catch(e){}}
+   - Stimmenliste manchmal leer oder Stimme nicht geladen: dann nur mit der Sprache versuchen
+   - iOS 15 vom Home-Bildschirm: Sprachausgabe startet nie, dort (und nach zwei stummen Versuchen) Aufnahmen aus ton/ (Liste TON, erzeugt mit werkzeug/toene.py) ---------- */
+const VL=window.speechSynthesis,IOS=/iP(hone|ad|od)/.test(navigator.userAgent);let vlU=0,vlAb=-1e9,vlT=null,vlFrei=-1e9,vlQ=null;
+const OS=+(navigator.userAgent.match(/iP(?:hone|ad|od).*? OS (\d+)_/)||[])[1]||0;let nurTon=!!navigator.standalone&&OS>0&&OS<16;
+const tonB={},clip=(t,l)=>TON[l.slice(0,2)]?.w[t],hoerbar=(t,s)=>!!s&&(!nurTon||!!clip(t,s.lang));
+const tonAuf=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!='running')ac.resume()}catch(e){}};
+async function aufnahme(t,l,an,aus){const c=clip(t,l),ich=vlT={};if(!c)return aus?.();
+ try{tonAuf();const d=TON[l.slice(0,2)].d,b=await(tonB[d]=tonB[d]||fetch(d).then(r=>{if(!r.ok)throw r.status;return r.arrayBuffer()}));const a=await new Promise((j,n)=>ac.decodeAudioData(b.slice(c[0],c[0]+c[1]),j,n));
+  if(vlT!=ich)return;vlQ=ac.createBufferSource();vlQ.buffer=a;vlQ.connect(ac.destination);vlQ.start();an?.()}catch(e){delete tonB[TON[l.slice(0,2)].d];if(vlT==ich)aus?.()}}
+const stimmen=l=>{if(nurTon)return[{lang:l,name:'Aufnahme',ersatz:1}];try{const v=VL.getVoices();return v.length||!IOS?v.filter(x=>x.lang.toLowerCase().startsWith(l.slice(0,2))):[{lang:l,name:'Standardstimme',ersatz:1}]}catch(e){return[]}};
+function stumm(){clearTimeout(vlU);vlT=null;try{vlQ?.stop()}catch(e){}vlQ=null;try{if(VL&&(VL.speaking||VL.pending)){VL.cancel();vlAb=performance.now()}}catch(e){}}
 // liest t vor; an() = Ton hat begonnen, aus() = auch der zweite Versuch blieb stumm
-function vorlesen(t,stimme,tempo,an,aus){if(!VL)return aus?.();if(performance.now()-vlFrei>50)stumm();clearTimeout(vlU);
+function vorlesen(t,stimme,tempo,an,aus){if(nurTon){stumm();return aufnahme(t,stimme.lang,an,aus)}if(!VL)return aus?.();if(performance.now()-vlFrei>50)stumm();clearTimeout(vlU);
  const versuch=n=>{const u=new SpeechSynthesisUtterance(t);let da=false;vlT=u;u.lang=stimme.lang;u.rate=tempo;if(!n&&!stimme.ersatz)u.voice=stimme;
   u.onstart=u.onend=()=>{if(da||vlT!=u)return;da=true;clearTimeout(vlU);an?.()};
   try{VL.resume?.();VL.speak(u)}catch(e){}
-  vlU=setTimeout(()=>{if(da||vlT!=u)return;stumm();if(n)return aus?.();vlU=setTimeout(()=>versuch(1),250)},2500)};
+  vlU=setTimeout(()=>{if(da||vlT!=u)return;stumm();if(n){if(!clip(t,stimme.lang))return aus?.();nurTon=true;return aufnahme(t,stimme.lang,an,aus)}vlU=setTimeout(()=>versuch(1),250)},2500)};
  const w=200-(performance.now()-vlAb);w>0?vlU=setTimeout(()=>versuch(0),w):versuch(0)}
-if(VL&&IOS)document.addEventListener('click',()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;VL.speak(u);vlFrei=performance.now()}catch(e){}},{capture:true,once:true});
-function vorlesTest(){const e=$('#vt');if(!e)return;const l=Object.entries(FACH).filter(([,f])=>f.vorlesen);
- e.innerHTML=`<div class="zeile" style="flex-wrap:wrap">${l.map(([k,f])=>`<button class="klein ek" data-vt="${k}">${f.titel} testen</button>`).join('')}</div><p id="vm" role="status" style="margin-top:10px">Tippe auf einen Knopf, dann liest das Gerät einen Satz vor.</p>`;
+// Ton bei jedem Tipp freigeben: die Aufnahme startet erst kurz danach
+document.addEventListener('click',()=>{if(nurTon||IOS)tonAuf()},true);
+if(VL&&IOS&&!nurTon)document.addEventListener('click',()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;VL.speak(u);vlFrei=performance.now()}catch(e){}},{capture:true,once:true});
+function vorlesTest(){const e=$('#vt');if(!e)return;const l=Object.entries(FACH).filter(([,f])=>f.vorlesen),ohne=l.flatMap(([,f])=>{const[s,w]=f.eigeneT();return w.filter(t=>!clip(t,s))});
+ e.innerHTML=`<div class="zeile" style="flex-wrap:wrap">${l.map(([k,f])=>`<button class="klein ek" data-vt="${k}">${f.titel} testen</button>`).join('')}</div><p id="vm" role="status" style="margin-top:10px">Tippe auf einen Knopf, dann liest das Gerät einen Satz vor.</p>${nurTon?`<p class="leise" style="margin-top:8px">Dieses Gerät liest mit Aufnahmen vor, weil die Sprachausgabe hier stumm bleibt.</p>${ohne.length?`<p class="leise" style="margin-top:8px;-webkit-user-select:text;user-select:text">Eigene Wörter ohne Aufnahme (sie werden gezeigt statt vorgelesen): ${esc(ohne.join(', '))}</p>`:''}`:''}`;
  const m=t=>{if($('#vm'))$('#vm').textContent=t};
  e.querySelectorAll('[data-vt]').forEach(b=>b.onclick=()=>{const f=FACH[b.dataset.vt],[t,s]=f.vorlesen();if(!s)return m(`Keine Stimme für ${f.titel} gefunden. Lade sie in den iPhone-Einstellungen unter Bedienungshilfen, Gesprochene Inhalte, Stimmen und öffne die App neu.`);
   m('Einen Moment …');vorlesen(t,s,.8,()=>m(`Das Gerät spricht (${s.name}). Nichts zu hören? Dann Lautstärke, Lautlos-Schalter und verbundene Kopfhörer prüfen.`),()=>m(`Das Gerät spricht nicht (${s.name}, ${stimmen(s.lang).length} Stimmen). Bitte die App ganz schließen, neu öffnen und noch einmal testen.`))})}
@@ -272,7 +281,7 @@ app.innerHTML=kopf('Für Eltern')+`<h2>Spielzeit</h2><div class="kasten" style="
 <h2>Sterne einlösen</h2><p class="leise" style="margin-bottom:8px">Für echte Belohnungen: Trag ein, was es dafür gab, und zieh die Sterne ab.</p><div class="kasten" style="margin:0" id="el"></div>
 <h2>Vorlesen testen</h2><div class="kasten" style="margin:0" id="vt"></div>
 <h2>Spielstand sichern</h2><p class="leise" style="margin-bottom:8px">Legt Sterne, Autos und Lernstand als kleine Datei ab, zum Beispiel über „In Dateien sichern“ in iCloud Drive. Damit lässt sich alles wiederherstellen, auch auf einem neuen Gerät.</p><div class="kasten" style="margin:0" id="si"></div>
-<h2>So übt das Spiel</h2><div class="kasten leise" style="margin:0">${T.map(f=>`<p style="margin-bottom:10px"><b>${f.titel}:</b> ${f.hilfe}</p>`).join('')}<p>Je Spiel bringen am Tag höchstens ${TAGMAX} Aufgaben Sterne, damit abgewechselt wird. Es gibt keinen Zeitdruck und keine Minuspunkte. Der Spielstand liegt nur auf diesem Gerät und in deinen Sicherungen.</p></div>
+<h2>So übt das Spiel</h2><div class="kasten leise" style="margin:0">${T.map(f=>`<p style="margin-bottom:10px"><b>${f.titel}:</b> ${f.hilfe}</p>`).join('')}<p>Je Spiel bringen am Tag höchstens ${TAGMAX} Aufgaben Sterne, damit abgewechselt wird. Es gibt keinen Zeitdruck und keine Minuspunkte. Der Spielstand liegt nur auf diesem Gerät und in deinen Sicherungen.</p><p style="margin-top:10px">Aufgenommene Stimmen: Thorsten-Voice (CC0) und „Cori“ aus LibriVox-Lesungen (gemeinfrei), erzeugt mit Piper.</p></div>
 <div class="reihe" style="justify-content:flex-start"><button class="klein" id="r">Spielstand löschen</button></div><p class="leise" id="ve" style="margin-top:14px">Version ${VERSION}<span id="off"></span></p>`;offline();
 $('#z').onclick=start;for(const f of T)f.elternBind?.();listen({id:'fw',an:'fan',fest:Object.entries(FACH).map(([k,f])=>[k,f.titel,f.unter]),std:()=>1,mind:1,mindT:'Ein Fach muss an bleiben.',nach:spielzeit});einloesen();sicherung();spielzeit();rennplus();vorlesTest();versteckt();let s=false;$('#r').onclick=()=>{if(!s){s=true;$('#r').textContent='Wirklich alles löschen? Noch einmal tippen';return}{const z=S.zeit,x=S.sich;S=LEER();S.zeit=z;S.sich=x}merk();strecke();elternB()};scrollTo(0,0)}
 
@@ -281,7 +290,7 @@ const CACHE='zahlenstrasse-'+VERSION,SW=location.protocol.startsWith('http')&&na
 async function offline(){const e=$('#off');if(!e)return;let ok=false;try{ok=!!(SW?.controller&&await(await caches.open(CACHE)).match('index.html'))}catch(x){}e.textContent=ok?' · Offline bereit':' · Noch nicht offline bereit'}
 async function update(){const m=$('#um'),b=$('#ub'),sag=t=>{if(m)m.textContent=t;if(b)b.disabled=false};if(!SW)return sag('Updates gehen nur in der App vom Home-Bildschirm.');
  if(navigator.onLine===false)return sag('Keine Verbindung. Bitte mit Internet noch einmal.');b.disabled=true;m.textContent='Suche …';sofort=true;if(neuDa)return neuLaden();
- try{const r=await SW.ready;await r.update();if(!r.installing&&!r.waiting&&!neuDa){sofort=false;return sag('Du hast die neueste Version.')}m.textContent='Update wird geladen …';r.installing?.addEventListener('statechange',e=>{if(e.target.state=='redundant'&&!neuDa){sofort=false;sag('Das Update kam nicht ganz an. Das Spiel läuft unverändert weiter.')}});setTimeout(()=>{sofort=false;sag('Das dauert gerade zu lange. Bitte später noch einmal.')},30000)}catch(e){sofort=false;sag('Keine Verbindung. Bitte mit Internet noch einmal.')}}
+ try{const r=await SW.ready;await r.update();if(!r.installing&&!r.waiting&&!neuDa){sofort=false;return sag('Du hast die neueste Version.')}m.textContent='Update wird geladen …';r.installing?.addEventListener('statechange',e=>{if(e.target.state=='redundant'&&!neuDa){sofort=false;sag('Das Update kam nicht ganz an. Das Spiel läuft unverändert weiter.')}});setTimeout(()=>{sofort=false;sag('Das dauert gerade zu lange. Bitte später noch einmal.')},90000)}catch(e){sofort=false;sag('Keine Verbindung. Bitte mit Internet noch einmal.')}}
 function neuLaden(){merk();for(const f of Object.values(FACH))f.vorLaden?.();location.reload()}
 if(SW){let hatte=!!SW.controller;SW.register('sw.js').catch(()=>{});SW.addEventListener('controllerchange',()=>{if(!hatte){hatte=true;return offline()}neuDa=true;if(sofort||$('.szene'))neuLaden()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)laufzeit()});

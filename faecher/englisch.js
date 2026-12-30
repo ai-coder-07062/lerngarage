@@ -51,7 +51,7 @@ function andere(x,l,n){const o=l.filter(y=>!gleich(x,y)),eng=misch(o.filter(y=>y
 const kenn=a=>a.w.e;
 function aufgaben(k){const l=vorrat(k),alt=misch(l.filter(x=>S.eub.includes(x.e))).slice(0,3),neu=misch(l.filter(x=>!alt.includes(x))).slice(0,RUNDE-alt.length);
  return misch([...alt,...neu]).map(w=>{const art=k=='ebild'?'lies':k=='eeigen'?aus(['lies','hoer']):'hoer';return{art,w,o:misch([w,...andere(w,l,art=='lies'?2:3)])}})}
-function zeige(){const w=A.w,hoer=A.art=='hoer',laut=hoer&&!!stimme;
+function zeige(){const w=A.w,hoer=A.art=='hoer',hb=hoerbar(w.e,stimme),laut=hoer&&hb;
  const knopf=t=>`<button class="klein laut" id="nh"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 15h7l10-9v28l-10-9H4z" fill="currentColor"/><path d="M27 13q5 7 0 14M32 8q9 12 0 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>${t}</button>`;
  $('#fr').textContent=laut?'Was hörst du? Tippe es an!':hoer?'Was bedeutet das Wort?':'Wie heißt das auf Englisch?';
  $('#bu').innerHTML=`<div class="buehne ekarte">${hoer?laut?knopf('Noch mal anhören'):`<b class="ee">${h(w.e)}</b>`:zeigB(w)}</div>`;
@@ -60,7 +60,7 @@ function zeige(){const w=A.w,hoer=A.art=='hoer',laut=hoer&&!!stimme;
  app.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{if(A.fertig)return;const x=A.o[b.dataset.w],gut=x==w||x.e==w.e;if(!gut){A.fehl++;tAch()}
   const d=w.z?w.z:w.d;$('#bu').innerHTML=`<div class="buehne ekarte">${w.k=='eigen'?'':zeigB({...w,d:''})}<b class="ee">${h(w.e)}</b></div>`;
   geschafft(`„${w.e}“ heißt ${d}.${gut?'':` „${x.e}“ heißt ${x.z||x.d}.`}${A.fehl&&!A.wdh?' Das kommt gleich noch einmal.':''}`,'e_'+w.k);
-  if(stimme){$('#bu .ekarte').insertAdjacentHTML('beforeend',knopf('Anhören'));$('#nh').onclick=()=>sprich(w.e);if(!laut||!gut)sprich(w.e)}})}
+  if(hb){$('#bu .ekarte').insertAdjacentHTML('beforeend',knopf('Anhören'));$('#nh').onclick=()=>sprich(w.e);if(!laut||!gut)sprich(w.e)}})}
 
 fachNeu('englisch',{titel:'Englisch',name:'Wörterfahrt',unter:'Englische Wörter hören und lesen',leer:{ethemen:{},elisten:[],eub:[]},
 symbol:'<svg viewBox="0 0 180 180" aria-hidden="true"><path d="M0 0H180V180H0Z" fill="#f08a4b"/><path d="M0 132H180V180H0Z" fill="#5a6169"/><path d="M26 18h128q14 0 14 14v32q0 14-14 14H100l-16 18-3-18H26q-14 0-14-14V32q0-14 14-14z" fill="#fff" stroke="#1d2a3a" stroke-width="5"/><text x="90" y="62" font-size="42" font-weight="800" text-anchor="middle" fill="#b3381d">Hello</text><g transform="translate(28 94) scale(1.55)"><path d="M8 30V20Q9 15 16 14L24 5Q26 3 30 3H48Q52 3 55 6L62 15 70 17Q74 18 74 23V30Z" fill="#2267c4"/><path d="M25 14L30 7H39V14ZM42 14V7H48L55 14Z" fill="#d9f1ff"/><circle cx="20" cy="31" r="7" fill="#20262e"/><circle cx="60" cy="31" r="7" fill="#20262e"/><circle cx="20" cy="31" r="3" fill="#cfd8e0"/><circle cx="60" cy="31" r="3" fill="#cfd8e0"/></g></svg>',
@@ -70,6 +70,8 @@ oeffne(k){suchS();vorrat(k).length?los(k):eltern(true)},
 aufgaben,zeige,
 nach(gut){const k=kenn(A);S.eub=S.eub.filter(x=>x!=k);if(!gut)S.eub=[...S.eub,k].slice(-60)},
 weg(){clearTimeout(uhr);stumm()},
+toene:()=>['en',[...new Set([...Object.values(W).flat().map(x=>x.e),'Hello! Reading aloud works.'])]],
+eigeneT:()=>['en',S.elisten.flatMap(x=>x.w).map(x=>x[0])],
 vorlesen(){suchS();return['Hello! Reading aloud works.',stimme]},
 stand:()=>[['',[...Object.keys(TH).map(k=>['e_'+k,TH[k][0]]),['e_eigen','Eigene Wörter']]]],
 eltern:()=>`<h2>Englisch: Themen</h2><p class="leise" style="margin-bottom:8px">Geübt werden nur die Themen, die an sind. Tippe ein Thema an, um es umzuschalten.</p><div class="kasten" style="margin:0" id="ew-t"></div><h2>Englisch: eigene Wörter</h2><p class="leise" style="margin-bottom:8px">Ein Wortpaar je Zeile, zuerst Englisch: dog&nbsp;=&nbsp;Hund</p><div class="kasten" style="margin:0" id="ew-l"></div>`,
