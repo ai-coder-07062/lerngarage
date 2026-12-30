@@ -1,0 +1,257 @@
+'use strict';
+/* Lerngarage, gemeinsamer Kern: Speicher, Sterne, Garage, Rennen, Spielzeit, Elternbereich, Runden, Updates.
+   Ein Fach steht in faecher/<name>.js und meldet sich mit fachNeu() an, siehe werkzeug/LIESMICH.md. */
+const VERSION='2.3.0';
+const $=s=>document.querySelector(s),app=$('#app');
+const zuf=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),aus=l=>l[zuf(0,l.length-1)];
+const misch=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=zuf(0,i);[l[i],l[j]]=[l[j],l[i]]}return l};
+
+/* ---------- Fächer ---------- */
+const FACH={};let fach='';
+function fachNeu(k,f){FACH[k]=f;for(const x in f.leer||{})if(!(x in S))S[x]=structuredClone(f.leer[x])}
+const setFach=k=>{if(k!=fach)FACH[fach]?.weg?.();fach=k;document.body.dataset.fach=k};
+const spieleVon=k=>Object.keys(FACH[k].spiele()).filter(x=>!FACH[k].spiele()[x][3]);
+
+/* ---------- Speicher (nur auf diesem Gerät). SP und vorhandene Felder nie ändern, sonst ist der Spielstand weg ---------- */
+const SP='zahlenstrasse',LEER=()=>Object.assign({ton:true,sterne:0,auto:0,zeit:null,bonus:{},sich:0,renn:null,tag:null,hat:[],klang:'',strecke:'std',kz:'',extra:0,ein:[],autos:[0],tun:{},weg:0,stat:{}},...Object.values(FACH).map(f=>structuredClone(f.leer||{})));
+let S=LEER(),roh={};try{roh=JSON.parse(localStorage.getItem(SP)||'{}');S=Object.assign(S,roh)}catch(e){}
+// ganz alte Spielstände (vor 1.2.0) kannten keinen Kauf: damals freigeschaltete Autos bleiben
+if(!S.autos||!('autos'in roh))S.autos=roh.sterne&&!('autos'in roh)?[...Array(12).keys()].filter(i=>i<=roh.sterne/12):[0];
+if(typeof S.bonus!='object'||!S.bonus)S.bonus=S.bonus?{mathe:S.bonus}:{};
+const merk=()=>{try{localStorage.setItem(SP,JSON.stringify(S))}catch(e){}};
+const zaehl=(k,ok)=>{S.stat[k]=((S.stat[k]||'')+(ok?'1':'0')).slice(-30)};
+const quote=k=>{const s=S.stat[k];return s?`${[...s].filter(x=>x=='1').length} von ${s.length}`:''};
+
+/* ---------- Töne ---------- */
+let ac;function ton(l){if(!S.ton)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state=='suspended')ac.resume();l.forEach(([f,t,d,ty,f2])=>{const o=ac.createOscillator(),g=ac.createGain(),z=ac.currentTime+t;o.type=ty||'triangle';o.frequency.setValueAtTime(f,z);if(f2)o.frequency.exponentialRampToValueAtTime(f2,z+d);g.gain.setValueAtTime(.0001,z);g.gain.exponentialRampToValueAtTime(ty?.07:.16,z+.02);g.gain.exponentialRampToValueAtTime(.0001,z+d);o.connect(g).connect(ac.destination);o.start(z);o.stop(z+d+.02)})}catch(e){}}
+const tStd=()=>ton([[523,0,.14],[784,.11,.26]]),tAch=()=>ton([[260,0,.2]]),tFest=()=>ton([[523,0,.15],[659,.13,.15],[784,.26,.15],[1047,.39,.4]]);
+
+/* ---------- Bilder ---------- */
+const FORM={
+klein:['M8 30V20Q9 15 16 14L24 5Q26 3 30 3H48Q52 3 55 6L62 15 70 17Q74 18 74 23V30Z','M25 14L30 7H39V14ZM42 14V7H48L55 14Z'],
+limo:['M4 30V20Q4 16 10 15L20 14 29 6Q31 4 35 4H47Q50 4 53 6L62 14 72 16Q77 17 77 22V30Z','M26 14L33 8H40V14ZM43 14V8H48L56 14Z'],
+kombi:['M4 30V10Q5 4 11 4H47Q50 4 53 6L62 14 72 16Q77 17 77 22V30Z','M9 14V8H23V14ZM26 14V8H40V14ZM43 14V8H48L56 14Z'],
+gross:['M4 29V8Q5 1 11 1H48Q51 1 54 4L61 12 71 14Q77 15 77 21V29Z','M9 13V6H23V13ZM26 13V6H40V13ZM43 13V6H49L56 13Z'],
+sport:['M3 30V22Q4 18 12 17L26 15 36 9Q38 8 42 8H48Q52 8 56 11L64 17 73 19Q78 20 78 25V30ZM1 12H13V15H9V19H5V15H1Z','M32 16L39 11H47Q50 11 52 12L57 16Z'],
+bus:['M4 30V6Q4 2 9 2H62Q67 2 69 6L75 18Q77 20 77 24V30Z','M9 15V7H22V15ZM25 15V7H38V15ZM41 15V7H54V15ZM57 15V7H64L69 15Z'],
+pickup:['M3 30V16H34V5Q34 3 37 3H50Q53 3 55 5L62 14 72 16Q77 17 77 22V30Z','M38 14V7H49L56 14Z'],
+renn:['M2 28L5 20H24L29 15H39L43 19 70 23 78 27V30H2ZM1 9H13V13H9V21H5V13H1Z','M31 13A5 5 0 0 1 41 13L41 16H31Z']};
+const AUTOS=[['Kleiner Flitzer','klein','#d8352a'],['Limousine','limo','#2267c4'],['Kombi','kombi','#2c8a57'],['Schulbus','bus','#eda400'],['Raubein','gross','#6b7685'],['Sportflitzer','sport','#ee6a1f'],['Pick-up','pickup','#7a4bb5'],['Dicker Brummer','gross','#2a2f38'],['Reisekombi','kombi','#0f94a0'],['Rennwagen','renn','#d8352a'],['Sportpfeil','sport','#9aa7b4'],['Superrenner','renn','#d6a010']];
+const STERN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.600 7 .8-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.8z" fill="#ffc72e" stroke="#a87700" stroke-width="1.500" stroke-linejoin="round"/></svg>';
+/* ---------- Autos kaufen und tunen: verdiente Sterne (S.sterne) minus ausgegebene (S.weg) ---------- */
+const guth=()=>S.sterne+(S.extra||0)-(S.weg||0),stn=n=>`${n} ${n==1?'Stern':'Sterne'}`;
+/* ---------- Je Spiel und Tag höchstens TAGMAX Aufgaben mit Sternen, damit abgewechselt wird; wie viele, sagt wert() des Fachs ---------- */
+const TAGMAX=16,tagD=()=>{const d=new Date;return`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`};
+const heute=k=>S.tag&&S.tag.d==tagD()?S.tag.n[k]||0:0,rest=k=>Math.max(0,TAGMAX-heute(k));
+function stern(k){if(!rest(k))return 0;if(!S.tag||S.tag.d!=tagD())S.tag={d:tagD(),n:{}};S.tag.n[k]=heute(k)+1;const w=FACH[fach].wert(k);S.sterne+=w;return w}
+const restT=k=>`<span class="ht ${rest(k)?'':'voll'}">${rest(k)?`Noch ${rest(k)}-mal ${stn(FACH[fach].wert(k))}`:'Heute alle Sterne geholt'}</span>`;
+const anderes=k=>spieleVon(fach).filter(x=>x!=k&&rest(x)).sort((a,b)=>FACH[fach].wert(b)-FACH[fach].wert(a)||rest(b)-rest(a))[0];
+/* ---------- Extras: Kennzeichen, Klänge, Strecken (S.hat = gekaufte Extras) ---------- */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const KLANG={s_troet:['Hupe',10,[[392,0,.16,'sawtooth'],[494,0,.16,'sawtooth'],[392,.2,.35,'sawtooth'],[494,.2,.35,'sawtooth']]],s_tatue:['Tatütata',15,[[440,0,.28,'square'],[587,.3,.28,'square'],[440,.6,.28,'square'],[587,.9,.28,'square']]],s_melo:['Melodie-Hupe',20,[[523,0,.13,'square'],[659,.14,.13,'square'],[587,.28,.13,'square'],[784,.42,.13,'square'],[1047,.56,.32,'square']]],s_motor:['Motorsound',25,[[90,0,.45,'sawtooth',260],[130,.45,.45,'sawtooth',340],[260,.9,.6,'sawtooth',90]]]};
+const STRECKE={w_nacht:['Nachtfahrt',40],w_strand:['Strand',50],w_schnee:['Schnee',60],w_renn:['Rennstrecke',80]},KZPREIS=20;
+const hatX=k=>S.hat.includes(k),tGut=()=>S.klang&&KLANG[S.klang]?ton(KLANG[S.klang][2]):tStd();
+const strecke=()=>document.body.dataset.st=S.strecke||'std';
+const tanne=(x,s)=>`<g transform="translate(${x} 82) scale(${s})"><path d="M-3 0h6v-8h-6z" fill="#7b5146"/><path d="M-17-7h34L0-32zM-13-22h26L0-46z" fill="#3b7a5a"/><path d="M-6-37L0-46 6-37 2-39-1-36zM-7-24L0-31 8-24 3-26-2-23z" fill="#fff"/></g>`;
+// Bild hinter dem Auto, 400 x 84: [hinter dem Hügel, davor]
+function deko(k){return{
+nacht:[[[30,14],[78,34],[128,10],[176,28],[232,12],[284,32],[322,10],[388,44]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${i%2?1.6:2.300}" fill="#fff6cf"/>`).join('')+'<circle cx="356" cy="24" r="13" fill="#ffe9a8"/><circle cx="361" cy="20" r="3" fill="#ecd286"/><circle cx="352" cy="28" r="2" fill="#ecd286"/>',''],
+strand:['<circle cx="352" cy="22" r="14" fill="#ffd34d"/><path d="M0 56H400V84H0Z" fill="#4fb4d8"/><path d="M150 63h26M230 60h20M300 64h30" stroke="#fff" stroke-width="2" stroke-linecap="round"/>','<path d="M38 84Q44 58 36 34" stroke="#8a5a34" stroke-width="5" fill="none"/><path d="M36 34Q14 22 4 38M36 34Q20 12 6 18M36 34Q44 10 62 16M36 34Q58 24 68 40" stroke="#2f9150" stroke-width="6" fill="none" stroke-linecap="round"/>'],
+schnee:['',tanne(26,.9)+tanne(376,1)+tanne(346,.6)+[[70,20],[112,44],[150,14],[204,36],[250,16],[300,42],[330,12]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="#fff" stroke="#b9cfe0"/>`).join('')],
+renn:['','<path d="M296 74V44H392V74Z" fill="#8a94a0"/><path d="M290 44L300 34H398V44Z" fill="#c9302a"/>'+[0,1].map(r=>[0,1,2,3,4,5,6,7].map(i=>`<circle cx="${304+i*11.5}" cy="${53+r*11}" r="3.800" fill="${['#ffc72e','#fff','#2267c4','#ee6a1f'][(i+r)%4]}"/>`).join('')).join('')+'<path d="M24 80V22" stroke="#1d2a3a" stroke-width="3"/><path d="M25 22h32v20H25z" fill="#fff" stroke="#1d2a3a"/><path d="M25 22h8v5h-8zM41 22h8v5h-8zM33 27h8v5h-8zM49 27h8v5h-8zM25 32h8v5h-8zM41 32h8v5h-8zM33 37h8v5h-8zM49 37h8v5h-8z" fill="#1d2a3a"/>']}[k]||['','']}
+const kulisse=k=>{const[a,b]=deko(k);return`<svg class="kul" viewBox="0 0 400 84" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${a}<path d="M0 84V70Q100 48 210 66T400 60V84Z" fill="var(--hueg)"/>${b}</svg>`};
+const meinKz=()=>hatX('kz')&&S.kz?S.kz:'';
+const kzH=t=>t?`<span class="nk"><i></i>${esc(t)}</span>`:'';
+const kzSvg=(x,y,t)=>{if(!t)return'';const b=t.length*9+18;return`<g transform="translate(${x-b/2} ${y})"><rect width="${b}" height="20" rx="4" fill="#fff" stroke="#1d2a3a" stroke-width="2"/><path d="M1.500 2h6v16h-6z" fill="#1450a3"/><text x="${b/2+3}" y="15" text-anchor="middle" font-size="13" font-weight="800" fill="#1d2a3a">${esc(t)}</text></g>`};
+
+/* ---------- Eltern: Sterne für echte Belohnungen einlösen; Entwicklermenü ---------- */
+const zahl=v=>/^\d{1,5}$/.test(v.trim())?+v:0;
+function einloesen(rueck){const e=$('#el');if(!e)return;const l=S.ein;
+ e.innerHTML=`<p>Guthaben: <b id="eg">${stn(guth())}</b></p><label>Belohnung<input id="ew" maxlength="40" placeholder="zum Beispiel Eis essen" autocomplete="off"></label><label>Sterne<input id="en" inputmode="numeric" maxlength="5" autocomplete="off"></label><div class="zeile" style="flex-wrap:wrap;margin-top:12px"><button class="klein ek" id="eb">Einlösen</button><span id="em" role="status"></span></div>${l.length?`<div style="margin-top:12px">${l.slice(-8).reverse().map((x,i)=>`<div class="bal"><span>${esc(x.t)}<br><span class="leise" style="font-weight:400">${x.d}</span></span><span>−${x.n}${!i&&rueck?'<br><button class="tipp" id="er">Rückgängig</button>':''}</span></div>`).join('')}</div>`:''}`;
+ let sicher='';const m=t=>$('#em').textContent=t;$('#ew').oninput=$('#en').oninput=()=>{sicher='';$('#eb').textContent='Einlösen';m('')};
+ $('#eb').onclick=()=>{const n=zahl($('#en').value),t=$('#ew').value.trim()||'Belohnung';if(!n)return m('Bitte eine Zahl eintragen.');if(n>guth())return m(`So viele Sterne sind nicht da, es sind ${guth()}.`);
+  if(!sicher){sicher=1;$('#eb').textContent=`${stn(n)} abziehen?`;return m('Zum Bestätigen noch einmal tippen.')}
+  S.weg=(S.weg||0)+n;S.ein=[...S.ein,{t,n,d:new Date().toLocaleDateString('de-DE')}].slice(-30);merk();einloesen(true);$('#em').textContent=`${stn(n)} eingelöst.`};
+ if($('#er'))$('#er').onclick=()=>{const x=S.ein.pop();S.weg-=x.n;merk();einloesen();$('#em').textContent='Rückgängig gemacht.'}}
+const pruefz=s=>{let x=2166136261;for(const c of 'werkstatt'+s)x=Math.imul(x^c.charCodeAt(0),16777619);return x>>>0};
+function versteckt(){let n=0;$('#ve').onclick=()=>{if(++n<7||$('#dv'))return;$('#ve').insertAdjacentHTML('afterend','<div class="kasten" id="dv"><label>Code<input id="dc" class="pkt" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false"></label><label>Sterne<input id="dn" inputmode="numeric" maxlength="4" autocomplete="off"></label><div class="zeile" style="margin-top:12px;flex-wrap:wrap"><button class="klein ek" id="db">Sterne gutschreiben</button><button class="klein ek" id="dz">'+FREI+' Minuten freischalten</button><span id="dm" role="status"></span></div></div>');
+ $('#dz').onclick=()=>{const ok=pruefz($('#dc').value.trim())==CODE;$('#dc').value='';if(!ok)return $('#dm').textContent='Der Code stimmt nicht.';heuteZ().x=(S.zeit.x||0)+FREI;merk();spielzeit();$('#dm').textContent=`Freigeschaltet, heute bis ${limit()} Minuten.`};
+ $('#db').onclick=()=>{const a=zahl($('#dn').value);if(pruefz($('#dc').value.trim())!=CODE)return $('#dc').value='',$('#dm').textContent='Der Code stimmt nicht.';if(!a)return $('#dm').textContent='Bitte eine Zahl eintragen.';S.extra=(S.extra||0)+a;merk();$('#dn').value=$('#dc').value='';einloesen();$('#dm').textContent=`${stn(a)} dazu, jetzt ${guth()}.`}}}
+const CODE=3871442041;
+
+/* ---------- Runde: 8 Aufgaben, was nicht gleich klappt, kommt am Ende noch einmal ---------- */
+const RUNDE=8;let R=null,A=null;
+function weg(){R=null;sofort=false;document.onkeydown=null;FACH[fach]?.weg?.()}
+function los(k,thema=''){if(zu())return sperre();if(fzu(fach))return fachZu();weg();const l=FACH[fach].aufgaben(k,thema).map((a,p)=>({...a,p}));
+R={k,thema,l,anz:l.length,punkt:Array(l.length).fill(0),neu:0,ri:0};naechste()}
+function naechste(){FACH[fach].weg?.();if(!R.l.length)return ende();A={...R.l.shift(),fehl:0,vers:0,schritt:0,fertig:false};
+app.innerHTML=`<div class="zeile"><button class="klein" id="x" aria-label="Runde beenden">✕</button><div class="punkte" role="img" aria-label="Aufgabe ${A.p+1} von ${R.anz}">${R.punkt.map((p,i)=>`<i class="${p==2?'an':p==1?'noch':''} ${i==A.p?'jetzt':''}"></i>`).join('')}</div><span class="stern">${STERN}<span id="st">${guth()}</span></span></div>
+<div class="runde"><div class="frage" id="fr"></div><div id="bu"></div><div class="meld" id="me" role="status"></div><div class="unten" id="un"></div></div>`;
+const f=fach;$('#x').onclick=()=>fachseite(f);document.onkeydown=null;FACH[fach].zeige()}
+const melde=(t,k='')=>{$('#me').className='meld '+k;$('#me').textContent=t};
+const LOB=['Richtig!','Genau!','Stark!','Super gemacht!','Klasse!'];
+function falsch(t){A.fehl++;A.vers++;tAch();melde(t,'ach')}
+// Aufgabe fertig: t = Erklärung, kat = Name für die Auswertung im Elternbereich
+function geschafft(t,kat){FACH[fach].weg?.();A.fertig=true;document.onkeydown=null;const gut=!A.fehl;if(!A.wdh){zaehl(kat,gut);FACH[fach].nach?.(gut)}
+ if(gut){R.ri++;const w=stern(R.k);if(w)R.neu+=w;else if(!R.voll){R.voll=true;t+=' Sterne gibt es hier morgen wieder.'}R.punkt[A.p]=2;$('#st').textContent=guth();tGut();$('#wa')?.classList.add('weg')}
+ else{R.punkt[A.p]=1;if(!A.wdh){const{fehl,vers,schritt,fertig,f,akt,hilf,txt,zeigt,zeig,pruef,...a}=A;R.l.push({...a,wdh:true})}}
+ $('.punkte').children[A.p].className=(gut?'an':'noch')+' jetzt';
+ merk();melde((gut?aus(LOB)+' ':'')+t,gut?'gut':'ach');
+ $('#un').innerHTML='<button class="haupt" id="w">Weiter</button>';$('#w').onclick=naechste;$('#w').focus({preventScroll:true})}
+function ende(){const f=fach,F=FACH[f],plus=bonusDa(f)&&R.ri>=Math.min(5,R.anz);if(plus){S.bonus[f]=tagD();S.extra=(S.extra||0)+BONUS}const g=guth(),{ri,k,thema,anz,neu:n}=R;weg();merk();tFest();const voll=!rest(k),an=voll&&anderes(k),nm=x=>F.spiele()[x][0];
+app.innerHTML=`<div class="ende"><p class="gr">${n||!voll?stn(n):`${ri} richtig`}</p><p style="font-size:21px;margin-top:10px">${ri==anz?'Alles richtig, spitze!':ri>=anz*.6?'Das war eine starke Runde!':'Gut geübt! Beim nächsten Mal geht es schon leichter.'}</p>${autoS(S.auto,false,'a')}${kzH(meinKz())}
+${plus?`<p style="font-weight:700;font-size:20px;margin-bottom:6px">Tagesbonus: ${BONUS} Extra-Sterne!</p>`:''}<p>Du hast jetzt ${stn(g)} zum Ausgeben.</p>${voll?`<p style="margin-top:10px;font-weight:700">${an?`Bei „${nm(k)}“ hast du heute alle Sterne geholt. Woanders gibt es noch welche!`:`In ${F.titel} hast du heute alle Sterne geholt. Morgen gibt es neue!`}</p>`:''}
+<div class="reihe">${an?`<button class="haupt" id="an">Weiter: ${nm(an)}</button><button class="klein" id="n" style="min-height:60px">Ohne Sterne üben</button>`:`<button class="haupt" id="n">${voll?'Ohne Sterne üben':'Noch eine Runde'}</button>`}<button class="klein" id="ga" style="min-height:60px;font-size:20px">Garage</button><button class="klein" id="h" style="min-height:60px;font-size:20px">Andere Aufgaben</button></div></div>`;
+if(an)$('#an').onclick=()=>oeffne(an);$('#n').onclick=()=>los(k,thema);$('#h').onclick=()=>fachseite(f);$('#ga').onclick=garage}
+const oeffne=k=>FACH[fach].oeffne?FACH[fach].oeffne(k):los(k);
+
+/* ---------- Wortlisten im Elternbereich: feste Listen und Themen an/aus (S[an], fehlender Eintrag = std), eigene Listen S[feld] = [{n,w,an}] ----------
+   o: {id, an, fest:[[schlüssel, Name, Text]], std(schlüssel), feld, lies(text), text(wörter), zahl(n), platz, mind (mindestens eins bleibt an), nach()} */
+const istAn=(o,k)=>!!(S[o.an][k]??o.std(k));
+const eigL=feld=>(S[feld]||[]).filter(x=>x&&Array.isArray(x.w)&&x.w.length);
+function listen(o,sag=''){const e=$('#'+o.id);if(!e)return;const l=o.feld?S[o.feld]:[];
+ e.innerHTML=`<div class="tu">${o.fest.map(([k,n,t])=>`<button data-k="${k}" aria-pressed="${istAn(o,k)}" class="${istAn(o,k)?'an':''}"><span>${n}<small>${t}</small></span><span class="aa">${istAn(o,k)?'an':'aus'}</span></button>`).join('')}${l.map((x,i)=>`<div class="el2"><button data-i="${i}" aria-pressed="${!!x.an}" class="${x.an?'an':''}"><span>${esc(x.n)}<small>${o.zahl(x.w.length)}</small></span><span class="aa">${x.an?'an':'aus'}</span></button><button class="tipp" data-a="${i}">Ändern</button></div>`).join('')}</div><div class="zeile" style="flex-wrap:wrap;margin-top:12px">${o.feld?'<button class="klein ek" data-neu>Neue Liste</button>':''}<span role="status" class="lm">${sag}</span></div><div class="lform"></div>`;
+ const fertig=t=>{merk();o.nach?.();listen(o,t)},m=t=>e.querySelector('.lm').textContent=t;
+ e.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k,an=istAn(o,k);if(an&&o.mind&&o.fest.filter(x=>istAn(o,x[0])).length<2)return m('Ein Thema muss an bleiben.');S[o.an]={...S[o.an],[k]:an?0:1};fertig('')});
+ e.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const x=S[o.feld][b.dataset.i];x.an=x.an?0:1;fertig('')});
+ const form=i=>{const x=S[o.feld][i];m('');const q=e.querySelector('.lform');q.innerHTML=`<label>Name der Liste<input maxlength="30" autocomplete="off" value="${x?esc(x.n):''}" placeholder="zum Beispiel Lernwörter 3"></label><label>Wörter<textarea autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${o.platz}">${x?esc(o.text(x.w)):''}</textarea></label><div class="zeile" style="flex-wrap:wrap;margin-top:10px"><button class="klein ek" data-sp>Speichern</button><button class="klein" data-ab>Abbrechen</button>${x?'<button class="klein" data-lo>Löschen</button>':''}</div>`;
+  q.querySelector('[data-ab]').onclick=()=>listen(o);
+  q.querySelector('[data-sp]').onclick=()=>{const w=o.lies(q.querySelector('textarea').value),n=q.querySelector('input').value.trim()||x?.n||`Liste ${S[o.feld].length+1}`;if(!w.length)return m(o.leer);if(x){x.n=n;x.w=w}else S[o.feld]=[...S[o.feld],{n,w,an:1}];fertig(`${o.zahl(w.length)} gespeichert.`)};
+  let s=0;if(x)q.querySelector('[data-lo]').onclick=ev=>{if(!s){s=1;ev.target.textContent='Wirklich löschen?';return}S[o.feld]=S[o.feld].filter(y=>y!=x);fertig('Liste gelöscht.')};q.scrollIntoView({block:'nearest'})};
+ if(o.feld){e.querySelector('[data-neu]').onclick=()=>form(-1);e.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>form(+b.dataset.a))}}
+
+/* Tastenfeld für ein oder mehrere Felder */
+function tasten(){$('#un').innerHTML=`<div class="tasten">${[1,2,3,4,5,6,7,8,9,'⌫',0,'OK'].map(t=>`<button data-t="${t}" class="${t=='OK'?'ok':''}" aria-label="${t=='⌫'?'Löschen':t}">${t}</button>`).join('')}</div>`;
+document.onkeydown=taste;$('#un').onclick=e=>{const b=e.target.closest('[data-t]');if(b)druck(b.dataset.t)}}
+function taste(e){if(!A||A.fertig||!A.f)return;const t=e.key=='Enter'?'OK':e.key=='Backspace'?'⌫':/^\d$/.test(e.key)?e.key:'';if(t){e.preventDefault();druck(t)}}
+function druck(t){if(A.fertig||A.zu)return;const f=A.f[A.akt];
+ if(t=='⌫')f.v=f.v.slice(0,-1);else if(t!='OK'){if(f.v.length<4)f.v=f.v=='0'?t:f.v+t}
+ else{if(!f.v)return;const leer=A.f.findIndex(x=>!x.ok&&!x.v);if(leer>=0)A.akt=leer;else return A.pruef()}
+ A.zeig()}
+
+/* ---------- Seiten: Fachauswahl und Fachseite ---------- */
+const kopf=t=>`<div class="zeile"><button class="klein" id="z" aria-label="Zurück">←</button><h1 style="font-size:27px">${t}</h1></div>`;
+const sternKn=()=>`<button class="klein stern" id="g" aria-label="Garage, ${stn(guth())}">${STERN}${guth()}</button>`;
+function start(){if(neuDa)return neuLaden();if(zu())return sperre();weg();setFach('');const n=guth();
+app.innerHTML=`<div class="zeile"><h1>Lerngarage</h1><span class="fuell"></span>${sternKn()}</div><div class="szene heim">${kulisse(S.strecke||'std')}${autoS(S.auto)}${kzH(meinKz())}</div>
+<div class="fk">${Object.entries(FACH).map(([k,f])=>`<button data-f="${k}" class="${fzu(k)?'fertig':''}"><span class="sy">${f.symbol}</span><span><b>${f.titel}</b><small>${f.unter}</small><small class="z">${fzu(k)?'Für heute geschafft':`Heute noch ${fRest(k)} ${fRest(k)==1?'Minute':'Minuten'}`}</small></span></button>`).join('')}</div>
+<button class="spiel" id="g2" style="margin-top:12px;flex-direction:row;align-items:center;min-height:80px">${autoS(S.auto)}<span><b>Meine Garage</b><span>${n?`${stn(n)} für Autos und Tuning`:'Sammle Sterne für Autos und Tuning.'}</span></span></button>
+<button class="spiel" id="rn" style="margin-top:12px;flex-direction:row;align-items:center;min-height:80px"><svg viewBox="0 0 84 64" aria-hidden="true"><path d="M16 60V8" stroke="#1d2a3a" stroke-width="5" stroke-linecap="round"/><path d="M18 8h54v32H18z" fill="#fff" stroke="#1d2a3a" stroke-width="2"/>${[0,1,2].map(y=>[0,1,2,3,4].filter(x=>(x+y)%2==0).map(x=>`<path d="M${18+x*10.8} ${8+y*10.7}h10.800v10.700h-10.800z" fill="#1d2a3a"/>`).join('')).join('')}</svg><span><b>Autorennen</b><span>${rst().g?`${rst().g} von ${GEGNER.length} Gegnern besiegt`:`Fahr gegen ${GEGNER[0][0]}!`}</span></span></button>
+<div class="zeile" style="margin-top:14px"><button class="klein" id="t" aria-pressed="${S.ton}">Ton ${S.ton?'an':'aus'}</button><span class="fuell"></span><button class="klein" id="ub">Update</button><span class="fuell"></span><button class="klein" id="e">Für Eltern</button></div><p class="leise" id="um" role="status" style="text-align:center;margin-top:8px">Version ${VERSION}</p>`;
+laufzeit();app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{fachseite(b.dataset.f);scrollTo(0,0)});$('#g').onclick=$('#g2').onclick=garage;$('#rn').onclick=()=>rennen();$('#e').onclick=()=>eltern();$('#ub').onclick=update;$('#t').onclick=()=>{S.ton=!S.ton;merk();start();tGut()}}
+function fachseite(k){if(neuDa)return neuLaden();if(zu())return sperre();weg();setFach(k);if(fzu(k))return fachZu();const f=FACH[k];
+app.innerHTML=`<div class="zeile"><button class="klein" id="z" aria-label="Zurück zur Auswahl">←</button><h1 style="font-size:27px">${f.name}</h1><span class="fuell"></span>${sternKn()}</div>${f.szene()}${f.wahl?.()||''}
+<div class="spiele">${Object.entries(f.spiele()).map(([i,[b,t,svg,leer]])=>`<button class="spiel" data-s="${i}">${svg}<span><b>${b}</b><span>${t}</span>${leer?'':restT(i)}</span></button>`).join('')}</div>`;
+laufzeit();f.wahlBind?.();app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>oeffne(b.dataset.s));$('#z').onclick=start;$('#g').onclick=garage}
+// Zeit für ein Fach ist um: andere Fächer anbieten
+function fachZu(){const k=fach,o=Object.keys(FACH).filter(x=>x!=k&&!fzu(x));weg();setFach('');app.innerHTML=`<div class="ende"><p class="gr" style="font-size:40px">${FACH[k].titel} geschafft!</p><p style="font-size:20px;margin:12px 0 20px">Du hast heute ${fMin(k)} Minuten ${FACH[k].titel} geübt, stark! ${o.length?'Jetzt ist etwas anderes dran.':'Morgen geht es weiter.'}</p>${o.length?`<div class="fk">${o.map(x=>`<button data-f="${x}"><span class="sy">${FACH[x].symbol}</span><span><b>${FACH[x].titel}</b><small class="z">Heute noch ${fRest(x)} Minuten</small></span></button>`).join('')}</div>`:''}<div class="reihe"><button class="klein" id="h" style="min-height:56px">Zur Startseite</button></div></div>`;scrollTo(0,0);laufzeit();app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>fachseite(b.dataset.f));$('#h').onclick=start}
+
+/* ---------- Spielzeit: je Fach und insgesamt, Eltern geben einmal am Tag eine Portion dazu, Entwicklermenü beliebig oft ---------- */
+const GESAMT=30,JEFACH=15,FREI=30,BONUS=5;
+const zeitS=()=>S.zeit&&S.zeit.d==tagD()?S.zeit.s:0,min=()=>Math.floor(zeitS()/60);
+const heuteZ=()=>{if(!S.zeit||S.zeit.d!=tagD())S.zeit={d:tagD(),s:0,x:0,e:0};S.zeit.f??={mathe:S.zeit.s};return S.zeit};
+const mehr=()=>S.zeit&&S.zeit.d==tagD()?S.zeit.x||0:0;
+const limit=()=>GESAMT+mehr(),flimit=()=>JEFACH+mehr()*JEFACH/FREI;
+const fSek=k=>zeitS()?heuteZ().f[k]||0:0,fMin=k=>Math.min(flimit(),Math.floor(fSek(k)/60)),fRest=k=>Math.max(0,Math.ceil(Math.min(flimit()-fSek(k)/60,limit()-zeitS()/60)));
+// geprüft wird nur zwischen den Runden, nie mittendrin
+const zu=()=>zeitS()>=limit()*60,fzu=k=>fSek(k)>=flimit()*60;
+const bonusDa=k=>S.bonus[k]!=tagD();
+let aktiv=Date.now();for(const x of ['pointerdown','keydown'])document.addEventListener(x,()=>aktiv=Date.now(),true);
+// zählt nur, wenn die App sichtbar ist und in der letzten Minute getippt wurde
+setInterval(()=>{if(document.hidden||Date.now()-aktiv>60000||$('.sperre')||$('#gf')||$('#el'))return;const z=heuteZ();z.s+=5;if(fach)z.f[fach]=(z.f[fach]||0)+5;merk();laufzeit()},5000);
+function laufzeit(){const l=limit(),g=Math.min(min(),l),r=(fach?1-fSek(fach)/60/flimit():1),q=1-zeitS()/60/l;$('#lz i').style.width=Math.min(100,(1-(fach?Math.min(r,q):q))*100)+'%';$('#lz').className=(fach?fRest(fach):Math.ceil(l-zeitS()/60))<=5?'bald':'';
+$('#lz span').textContent=fach?`${FACH[fach].titel}: ${fMin(fach)} von ${flimit()} · Heute: ${g} von ${l} Minuten`:`Heute gespielt: ${g} von ${l} Minuten`}
+function sperre(){weg();setFach('');laufzeit();app.innerHTML=`<div class="ende sperre"><p class="gr" style="font-size:40px">Für heute geschafft!</p><p style="font-size:20px;margin-top:12px">Du hast heute ${min()} Minuten gespielt, stark! Morgen geht es weiter.</p>${autoS(S.auto,false,'a')}${kzH(meinKz())}<div class="reihe"><button class="klein" id="wt" style="min-height:56px">Für Eltern</button></div></div>`;scrollTo(0,0);$('#wt').onclick=()=>eltern()}
+function spielzeit(){laufzeit();const e=$('#sz');if(!e)return;const z=heuteZ();e.innerHTML=`<div class="bal"><span>Heute gespielt</span><span>${min()} von ${limit()} Minuten</span></div>${Object.entries(FACH).map(([k,f])=>`<div class="bal"><span>${f.titel}</span><span>${fMin(k)} von ${flimit()} Minuten</span></div>`).join('')}<button class="klein ek" id="zf" style="margin-top:10px" ${z.e?'disabled':''}>${FREI} Minuten freischalten</button><p class="leise" style="margin-top:8px">${z.e?'Für heute schon freigeschaltet. Morgen geht es wieder.':`Das geht einmal am Tag und gibt jedem Fach ${JEFACH} Minuten dazu.`}</p>`;
+ $('#zf').onclick=()=>{const z=heuteZ();if(z.e)return;z.e=1;z.x=(z.x||0)+FREI;merk();spielzeit()}}
+
+/* ---------- Autorennen: Gas geben durch schnelles Antippen des Pedals ---------- */
+const STARTGELD=5,RTAG=10,LANG=220,GEGNER=[['Oma Elke','klein','#0f94a0',75,4.1,{}],['Oma Erika','limo','#ffc72e',130,5,{felgen:1}],['Tante Miri','kombi','#d6458b',220,5.7,{felgen:1,streifen:1,spoiler:1}],['Opa Günther','sport','#7a4bb5',380,6.8,{felgen:1,streifen:1,licht:1,turbo1:1}],['Opa Helmut','renn','#2a2f38',700,8.2,{felgen:1,streifen:1,licht:1,turbo1:1,turbo2:1,turbo3:1}]];
+const rst=()=>{const r=S.renn||(S.renn={g:0,best:0,d:'',n:0});r.g=Math.min(r.g,GEGNER.length);return r},rfrei=()=>RTAG-(rst().d==tagD()?rst().n:0);
+const POKAL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v7a5 5 0 0 1-10 0z" fill="#ffc72e" stroke="#a87700" stroke-width="1.500"/><path d="M7 5H3.500q0 5 4 5.500M17 5h3.500q0 5-4 5.500" fill="none" stroke="#a87700" stroke-width="1.500"/><path d="M11 15h2v3h3v3H8v-3h3z" fill="#a87700"/></svg>';
+const ga=([,f,c,,,t])=>[AUTOS.findIndex(a=>a[1]==f),{...t,lack:c}],gsvg=g=>{const[i,t]=ga(g);return autoS(i,false,'',t)};
+// Fahrphysik für beide gleich: jeder Tipp schiebt, der Fahrtwind bremst, PS geben mehr Schub und Höchsttempo
+const schub=ps=>1.7+.05*Math.sqrt(ps),vmax=ps=>28+1.5*Math.sqrt(ps),WIND=.55;
+const sek=x=>x.toFixed(2).replace('.',',')+' s';
+function rennen(w){if(zu())return sperre();setFach('');const r=rst(),n=Math.min(r.g,GEGNER.length-1);w=w??n;const g=GEGNER[w],f=rfrei(),arm=guth()<STARTGELD;
+ app.innerHTML=`<div class="zeile"><button class="klein" id="z" aria-label="Zurück">←</button><h1>Autorennen</h1><span class="fuell"></span><span class="klein stern" aria-label="${stn(guth())} Guthaben">${STERN}${guth()}</span></div>
+<div class="kasten vsk"><div>${autoS(S.auto)}<b>Du</b><span class="ps">${ps(S.auto)} PS</span></div><i>gegen</i><div>${gsvg(g)}<b>${g[0]}</b><span class="ps">${g[3]} PS</span></div></div>
+<p style="text-align:center;margin:12px 0">Tippe so schnell du kannst aufs Gaspedal. Mehr PS geben bei jedem Tipp mehr Schub.</p>
+<button class="haupt" id="rs" style="width:100%" ${f<=0||arm?'disabled':''}>Rennen fahren für ${stn(STARTGELD)}</button>
+<p class="leise" style="text-align:center;margin-top:10px">${f<=0?`Für heute sind alle ${RTAG} Rennen gefahren. Morgen geht es weiter!`:arm?`Du brauchst ${stn(STARTGELD)} für den Start.`:`Heute noch ${f} Rennen${r.best?` · Bestzeit ${sek(r.best)}`:''}`}</p>
+<h2>Gegner</h2><div class="geg">${GEGNER.map((x,i)=>i<=r.g?`<button data-g="${i}" class="${i==w?'an':''}">${gsvg(x)}<span><b>${x[0]}</b><small>${x[3]} PS</small></span>${i<r.g?`<span class="po" aria-label="besiegt">${POKAL}</span>`:''}</button>`:`<button disabled>${autoS(ga(x)[0],true)}<span><b>Noch geheim</b><small>Besiege erst ${GEGNER[i-1]&&i-1<=r.g?GEGNER[i-1][0]:'die anderen'}</small></span></button>`).join('')}</div>`;
+ scrollTo(0,0);$('#z').onclick=start;$('#rs').onclick=()=>fahren(w);app.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>rennen(+b.dataset.g))}
+function fahren(w){const g=GEGNER[w],meinPs=ps(S.auto),[gi,gt]=ga(g),st=S.strecke||'std',[hin1,vor1]=deko(st),K=n=>`<g transform="translate(${n} 14)"><path d="M0 84V66Q100 44 200 66T400 66V84Z" fill="var(--hueg)"/><g transform="translate(0 0)">${vor1}</g></g>`;
+ app.innerHTML=`<div class="zeile"><button class="klein" id="z" aria-label="Rennen verlassen">✕</button><div class="fort"><i id="fg"></i><i id="fi"></i></div><b id="kmh" class="km">0 km/h</b></div>
+<div class="buehne rbb"><svg id="rb" viewBox="0 0 400 250" role="img" aria-label="Rennstrecke"><g transform="translate(0 14)">${hin1}</g><g id="hg">${K(0)}${K(400)}</g><path d="M0 98H400V250H0Z" fill="var(--bod)"/><path d="M0 104H400V236H0Z" fill="var(--str)"/><path d="M0 104H400M0 236H400" stroke="#fff" stroke-width="4"/><g id="sl"><path d="M0 170H480" stroke="#fff" stroke-width="4" stroke-dasharray="24 16"/></g><g id="zl"><path d="M0 104h20v132H0z" fill="#fff"/>${Array.from({length:12},(_,i)=>`<path d="M${i%2*10} ${104+i*11}h10v11h-10z" fill="#1d2a3a"/>`).join('')}</g><g id="ca"><g transform="translate(0 112) scale(1.150)">${autoG(gi,false,gt)}</g></g><g transform="translate(64 176) scale(1.150)">${autoG(S.auto)}</g><text id="pf" y="142" font-size="17" font-weight="800" fill="#fff"></text><text id="cd" x="200" y="150" text-anchor="middle" font-size="76" font-weight="800" fill="#ffc72e" stroke="#1d2a3a" stroke-width="7" paint-order="stroke"></text></svg></div>
+<p id="rm" role="status" style="text-align:center;font-weight:700;font-size:19px;margin:12px 0;min-height:27px">Gleich geht es los!</p>
+<div class="unten"><button id="pe" class="pedal" aria-label="Gaspedal"><svg viewBox="0 0 90 110" aria-hidden="true"><rect x="16" y="6" width="58" height="96" rx="12" fill="#2a2f38"/><path d="M28 24h34M28 40h34M28 56h34M28 72h34M28 88h34" stroke="#8d99a6" stroke-width="7" stroke-linecap="round"/></svg><b>GAS</b></button></div>`;
+ scrollTo(0,0);const rb=$('#rb'),el={hg:$('#hg'),sl:$('#sl'),zl:$('#zl'),ca:$('#ca'),pf:$('#pf'),cd:$('#cd'),fi:$('#fi'),fg:$('#fg'),km:$('#kmh'),pe:$('#pe'),rm:$('#rm')};
+ const da=()=>document.contains(rb),form=.97+Math.random()*.06,ph=Math.random()*6;let a=0,v=0,b=0,u=0,t=0,tm=0,tg=0,lauf=false,aus=false,alt=0,letzt=0,taps=0;
+ const mal=()=>{const d=(b-a)*12,x=64+d;el.hg.setAttribute('transform',`translate(${-(a*3%400)} 0)`);el.sl.setAttribute('transform',`translate(${-(a*12%40)} 0)`);el.zl.setAttribute('transform',`translate(${156+(LANG-a)*12} 0)`);el.ca.setAttribute('transform',`translate(${Math.max(-140,Math.min(460,x))} 0)`);
+  const m=Math.abs(Math.round(b-a));if(x>390){el.pf.setAttribute('x',392);el.pf.setAttribute('text-anchor','end');el.pf.textContent=`${m} m vor dir ▶`}else if(x<-92){el.pf.setAttribute('x',8);el.pf.setAttribute('text-anchor','start');el.pf.textContent=`◀ ${m} m hinter dir`}else el.pf.textContent='';
+  el.fi.style.left=Math.min(100,a/LANG*100)+'%';el.fg.style.left=Math.min(100,b/LANG*100)+'%';el.km.textContent=Math.round(v*8)+' km/h'};
+ const gas=()=>{const j=performance.now();el.pe.classList.add('dr');setTimeout(()=>el.pe.classList.remove('dr'),90);if(!lauf||j-letzt<85)return;letzt=j;taps++;const p=schub(meinPs);v+=p*(1-v/vmax(meinPs));if(taps%2)ton([[70+v*7,0,.08,'sawtooth']])};
+ el.pe.onpointerdown=e=>{e.preventDefault();gas()};document.onkeydown=e=>{if((e.key==' '||e.key=='Enter')&&!e.repeat){e.preventDefault();gas()}};
+ const schritt=dt=>{t+=dt;const f=tm?1.6:WIND;v=Math.max(0,v-v*f*dt);a+=v*dt;if(!tg){const q=g[4]*form*(1+.12*Math.sin(t*1.7+ph));u+=(schub(g[3])*q*(1-u/vmax(g[3]))-WIND*u)*dt}else u-=u*1.6*dt;b+=u*dt;if(!tm&&a>=LANG)tm=t;if(!tg&&b>=LANG)tg=t};
+ const bild=z=>{if(!da()||aus)return;let dt=Math.min(.05,(z-alt)/1000);alt=z;while(dt>0){schritt(Math.min(dt,1/120));dt-=1/120}mal();
+  if((tm||tg)&&lauf){lauf=false;const sieg=tm&&!tg||tm&&tm<=tg;el.rm.textContent=sieg?'Du bist zuerst im Ziel!':`${g[0]} ist zuerst im Ziel!`;setTimeout(()=>{if(da()){aus=true;fertig(sieg)}},1500)}requestAnimationFrame(bild)};
+ const fertig=sieg=>{document.onkeydown=null;const r=rst(),neu=sieg&&w==r.g,rek=sieg&&(!r.best||tm<r.best);if(neu)r.g++;if(rek)r.best=tm;merk();sieg?tFest():tAch();const mehr=rfrei()>0&&guth()>=STARTGELD,n2=neu&&w+1<GEGNER.length;
+  app.innerHTML=`<div class="ende"><p class="gr" style="font-size:46px">${sieg?'Gewonnen!':'Knapp daneben!'}</p>${sieg?`<div class="gp">${POKAL}</div>`:autoS(S.auto,false,'a')}<p style="font-size:20px">${sieg?`Du warst nach ${sek(tm)} im Ziel, vor ${g[0]}.${rek?' Neue Bestzeit!':''}`:`${g[0]} war ${Math.max(1,Math.round(b-a))} Meter schneller. Tippe schneller oder hol dir mehr PS.`}</p>${neu?`<p style="margin-top:10px;font-weight:700">${n2?`Neuer Gegner: ${GEGNER[w+1][0]}!`:'Du hast alle Gegner besiegt. Du bist der Champion!'}</p>`:''}
+<div class="reihe"><button class="haupt" id="n">${n2?'Zum nächsten Gegner':mehr?'Noch ein Rennen':'Zurück'}</button><button class="klein" id="ga" style="min-height:60px;font-size:20px">Garage</button></div></div>`;
+  $('#n').onclick=()=>rennen(n2?w+1:w);$('#ga').onclick=garage};
+ $('#z').onclick=()=>{aus=true;document.onkeydown=null;rennen(w)};mal();
+ let c=3;const zeig=()=>{if(!da()||aus)return;if(c>0){el.cd.textContent=c;ton([[440,0,.18]]);c--;setTimeout(zeig,800)}else{const r=rst();if(r.d!=tagD()){r.d=tagD();r.n=0}r.n++;S.weg=(S.weg||0)+STARTGELD;merk();el.cd.textContent='LOS!';el.rm.textContent='Tipp, tipp, tipp!';ton([[880,0,.45]]);lauf=true;alt=performance.now();requestAnimationFrame(bild);setTimeout(()=>el.cd.textContent='',700)}};setTimeout(zeig,600)}
+
+/* ---------- Spielstand als Datei sichern und wiederherstellen (S.sich = Zeitpunkt der letzten Sicherung) ---------- */
+const wann=t=>new Date(t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}),kurz=(x=S)=>`${stn(x.sterne+(x.extra||0)-(x.weg||0))}, ${x.autos.length} ${x.autos.length==1?'Auto':'Autos'}`;
+const neuer=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++)if(x[i]!=y[i])return x[i]>y[i];return false};
+function pruefSich(t){let d;try{d=JSON.parse(t)}catch(e){}const s=d?.s,obj=x=>!!x&&typeof x=='object'&&!Array.isArray(x);
+ if(d?.app!='Lerngarage'||!/^\d+\.\d+\.\d+$/.test(d.v)||!Number.isFinite(d.d)||!obj(s))throw'Das ist keine Sicherung der Lerngarage.';
+ if(neuer(d.v,VERSION))throw`Die Sicherung stammt aus der neueren Version ${d.v}. Bitte zuerst das Update laden.`;
+ const L=LEER();for(const k in L){const a=L[k],b=s[k];if(b===undefined)continue;if(a===null?b!==null&&!obj(b):Array.isArray(a)?!Array.isArray(b):obj(a)?!obj(b):typeof a!=typeof b||typeof b=='number'&&!Number.isFinite(b))throw'Die Sicherung ist beschädigt.'}
+ const n=Object.assign(L,s);if(!n.autos.length||[...n.autos,n.auto].some(i=>!Number.isInteger(i)||!AUTOS[i]))throw'Die Sicherung ist beschädigt.';return{s:n,d:d.d,v:d.v}}
+function sicherung(text='',vorher){const e=$('#si');if(!e)return;const alt=S.sich&&Date.now()-S.sich>30*864e5;
+ e.innerHTML=`<p>Jetzt: <b>${kurz()}</b></p><p>Zuletzt gesichert: <b id="sich-d">${S.sich?wann(S.sich):'noch nie'}</b>${alt?'<br>Das ist über einen Monat her. Am besten gleich neu sichern.':''}</p><div class="zeile" style="flex-wrap:wrap;margin-top:12px"><button class="klein ek" id="sich-b">Spielstand sichern</button><button class="klein ek" id="sich-w">Wiederherstellen</button><input type="file" id="sich-f" hidden aria-label="Sicherungsdatei"></div><p id="sich-m" role="status" style="margin-top:10px"></p><div id="sich-x"></div>`;
+ const m=t=>$('#sich-m').textContent=t;m(text);
+ if(vorher){$('#sich-x').innerHTML='<button class="tipp" id="sich-u">Rückgängig</button>';$('#sich-u').onclick=()=>{S=vorher;merk();strecke();laufzeit();elternB();sicherung('Der vorherige Stand ist wieder da.');$('#si').scrollIntoView({block:'center'})}}
+ $('#sich-b').onclick=async()=>{const t=Date.now(),d=new Date(t),z=n=>String(n).padStart(2,'0'),name=`Lerngarage_${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}.txt`;
+  const dat=new File([JSON.stringify({app:'Lerngarage',v:VERSION,d:t,s:{...S,sich:t}})],name,{type:'text/plain'});
+  try{if(navigator.canShare?.({files:[dat]}))await navigator.share({files:[dat]});else{const a=document.createElement('a');a.href=URL.createObjectURL(dat);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}}
+  catch(x){if($('#sich-m'))m(x?.name=='AbortError'?'Abgebrochen, es wurde nichts gesichert.':'Das Sichern hat nicht geklappt. Bitte noch einmal versuchen.');return}
+  S.sich=t;merk();sicherung(`Übergeben als ${name}. Schau kurz nach, ob die Datei wirklich dort liegt.`)};
+ $('#sich-w').onclick=()=>$('#sich-f').click();
+ $('#sich-f').onchange=async()=>{const f=$('#sich-f').files[0];$('#sich-f').value='';$('#sich-x').innerHTML='';if(!f)return;let n;try{if(f.size>1e6)throw'Das ist keine Sicherung der Lerngarage.';n=pruefSich(await f.text())}catch(x){if($('#sich-m'))m(typeof x=='string'?x:'Die Datei lässt sich nicht lesen.');return}
+  if(!$('#sich-x'))return;m('');$('#sich-x').innerHTML=`<p>Sicherung vom <b>${wann(n.d)}</b>: ${kurz(n.s)}.<br>Sie ersetzt den jetzigen Stand mit ${kurz()}.</p><div class="zeile" style="flex-wrap:wrap;margin-top:12px"><button class="klein ek" id="sich-j">Diesen Stand übernehmen</button><button class="klein" id="sich-n">Abbrechen</button></div>`;
+  $('#sich-n').onclick=()=>sicherung('Abgebrochen, es wurde nichts geändert.');
+  $('#sich-j').onclick=()=>{const v=structuredClone(S);S=n.s;S.sich=n.d;S.zeit=v.zeit;merk();strecke();laufzeit();elternB();sicherung('Der Spielstand ist wiederhergestellt.',v);$('#si').scrollIntoView({block:'center'})}}}
+
+/* ---------- Rechenaufgabe vor dem Elternbereich, bei jedem Öffnen und nach jedem Fehler neu ---------- */
+function eltern(hin){const a=zuf(11,19),c=zuf(11,99),plus=zuf(0,1),z=a*a+(plus?c:-c);
+ weg();setFach('');laufzeit();app.innerHTML=`<div class="zeile"><button class="klein" id="z" aria-label="Zurück">←</button><h1>Nur für Eltern</h1></div><form class="kasten" id="gf" style="text-align:center"><p>${hin?'Hier stellt ein Erwachsener deine Wörter ein. ':''}Bitte ausrechnen:</p><p class="rechnung" style="margin-top:12px">${a}² ${plus?'+':'−'} ${c}</p><input id="gi" class="gi" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Ergebnis"><button class="haupt" style="margin-top:14px">Öffnen</button><p id="gm" role="status" style="min-height:28px;margin-top:12px;font-weight:600"></p></form>`;
+ $('#z').onclick=start;$('#gf').onsubmit=e=>{e.preventDefault();const v=zahl($('#gi').value);if(!v)return;if(v===z)return elternB(hin);tAch();eltern(hin);$('#gm').textContent='Das stimmt nicht. Hier ist eine neue Aufgabe.'};scrollTo(0,0)}
+function elternB(){const T=Object.values(FACH),st=T.flatMap(f=>f.stand().map(([t,z])=>[`${f.titel}${t?', '+t:''}`,z.filter(([k])=>S.stat[k])])).filter(x=>x[1].length);
+app.innerHTML=kopf('Für Eltern')+`<h2>Spielzeit</h2><div class="kasten" style="margin:0" id="sz"></div>${T.map(f=>f.eltern?.()||'').join('')}
+<h2>Auf Anhieb richtig</h2><p class="leise" style="margin-bottom:8px">Jeweils die letzten 30 Aufgaben</p>${st.length?st.map(([t,z])=>`<p style="font-weight:700;margin:12px 0 6px">${t}</p><div class="kasten" style="margin:0">${z.map(([k,n])=>`<div class="bal"><span>${n}</span><span>${quote(k)}</span></div>`).join('')}</div>`).join(''):'<div class="kasten" style="margin:0">Noch keine Runde gespielt.</div>'}
+<h2>Sterne einlösen</h2><p class="leise" style="margin-bottom:8px">Für echte Belohnungen: Trag ein, was es dafür gab, und zieh die Sterne ab.</p><div class="kasten" style="margin:0" id="el"></div>
+<h2>Spielstand sichern</h2><p class="leise" style="margin-bottom:8px">Legt Sterne, Autos und Lernstand als kleine Datei ab, zum Beispiel über „In Dateien sichern“ in iCloud Drive. Damit lässt sich alles wiederherstellen, auch auf einem neuen Gerät.</p><div class="kasten" style="margin:0" id="si"></div>
+<h2>So übt das Spiel</h2><div class="kasten leise" style="margin:0">${T.map(f=>`<p style="margin-bottom:10px"><b>${f.titel}:</b> ${f.hilfe}</p>`).join('')}<p>Je Spiel bringen am Tag höchstens ${TAGMAX} Aufgaben Sterne, damit abgewechselt wird. Es gibt keinen Zeitdruck und keine Minuspunkte. Der Spielstand liegt nur auf diesem Gerät und in deinen Sicherungen.</p></div>
+<div class="reihe" style="justify-content:flex-start"><button class="klein" id="r">Spielstand löschen</button></div><p class="leise" id="ve" style="margin-top:14px">Version ${VERSION}<span id="off"></span></p>`;offline();
+$('#z').onclick=start;for(const f of T)f.elternBind?.();einloesen();sicherung();spielzeit();versteckt();let s=false;$('#r').onclick=()=>{if(!s){s=true;$('#r').textContent='Wirklich alles löschen? Noch einmal tippen';return}{const z=S.zeit,x=S.sich;S=LEER();S.zeit=z;S.sich=x}merk();strecke();elternB()};scrollTo(0,0)}
+
+/* ---------- Offline und Updates: neue Fassung wird im Hintergrund geholt, der Spielstand bleibt ---------- */
+const CACHE='zahlenstrasse-'+VERSION,SW=location.protocol.startsWith('http')&&navigator.serviceWorker;let neuDa=false,sofort=false;
+async function offline(){const e=$('#off');if(!e)return;let ok=false;try{ok=!!(SW?.controller&&await(await caches.open(CACHE)).match('index.html'))}catch(x){}e.textContent=ok?' · Offline bereit':' · Noch nicht offline bereit'}
+async function update(){const m=$('#um'),b=$('#ub'),sag=t=>{if(m)m.textContent=t;if(b)b.disabled=false};if(!SW)return sag('Updates gehen nur in der App vom Home-Bildschirm.');
+ if(navigator.onLine===false)return sag('Keine Verbindung. Bitte mit Internet noch einmal.');b.disabled=true;m.textContent='Suche …';sofort=true;if(neuDa)return neuLaden();
+ try{const r=await SW.ready;await r.update();if(!r.installing&&!r.waiting&&!neuDa){sofort=false;return sag('Du hast die neueste Version.')}m.textContent='Update wird geladen …';r.installing?.addEventListener('statechange',e=>{if(e.target.state=='redundant'&&!neuDa){sofort=false;sag('Das Update kam nicht ganz an. Das Spiel läuft unverändert weiter.')}});setTimeout(()=>{sofort=false;sag('Das dauert gerade zu lange. Bitte später noch einmal.')},30000)}catch(e){sofort=false;sag('Keine Verbindung. Bitte mit Internet noch einmal.')}}
+function neuLaden(){merk();for(const f of Object.values(FACH))f.vorLaden?.();location.reload()}
+if(SW){let hatte=!!SW.controller;SW.register('sw.js').catch(()=>{});SW.addEventListener('controllerchange',()=>{if(!hatte){hatte=true;return offline()}neuDa=true;if(sofort||$('.szene'))neuLaden()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)laufzeit()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)SW.ready.then(r=>r.update()).catch(()=>{})});try{navigator.storage?.persist?.()}catch(e){}}
+/* Tasten leuchten beim Drücken auf (Safari zeigt :active nicht von selbst) */
+document.addEventListener('pointerdown',e=>{const b=e.target.closest?.('.tasten button,.tb button,.teile button');if(b){b.classList.add('dr');setTimeout(()=>b.classList.remove('dr'),190)}});
+document.addEventListener('touchstart',()=>{},{passive:true});
+
+// wird nach allen Fächern aufgerufen
+function anfang(){laufzeit();strecke();start()}

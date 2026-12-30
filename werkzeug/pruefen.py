@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Prüft die ganze App in Chrome: python3 werkzeug/pruefen.py [Bilderordner]
+Spielt jedes Spiel jedes Fachs richtig und falsch durch, dazu Zeitlimit, Garage, Rennen, Elternbereich, Offline-Start und Updates."""
+import functools,glob,http.server,json,os,re,shutil,subprocess,sys,tempfile,threading
+from playwright.sync_api import sync_playwright
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); B=sys.argv[1] if len(sys.argv)>1 else ''
+T=tempfile.mkdtemp(); Z=T+'/zahlenstrasse'; schlecht=[]
+def ok(name,b,mehr=''):
+    print(('ok     ' if b else 'FEHLER ')+name,mehr if not b or mehr else ''); b or schlecht.append(name)
+class H(http.server.SimpleHTTPRequestHandler):
+    def send_head(self):
+        del self.headers['If-Modified-Since']; return super().send_head()
+    def log_message(self,*a): pass
+def an():
+    s=http.server.ThreadingHTTPServer(('127.0.0.1',8129),functools.partial(H,directory=T)); threading.Thread(target=s.serve_forever,daemon=True).start(); return s
+def leg(quelle=None,ref=None):
+    shutil.rmtree(Z,ignore_errors=True)
+    if ref: os.makedirs(Z); subprocess.run(f'git -C {R} archive {ref} | tar x -C {Z}',shell=True,check=True)
+    else: shutil.copytree(quelle or R,Z,ignore=shutil.ignore_patterns('.git'))
+U='http://127.0.0.1:8129/zahlenstrasse/'
+# löst eine Aufgabe; w = zuerst falsch. Neue Fächer: eigene Bedienung hier ergänzen
+LOES='''async(w)=>{const klick=t=>$(`[data-t="${t}"]`).click();let n=0;const tipp=s=>{for(const c of String(s)){if(c!=c.toLowerCase()&&$('[data-t="⇧"]'))klick('⇧');klick(c)}klick('OK')};
+while(!A.fertig){if(++n>16)throw Error('hängt: '+JSON.stringify(A));const f=w&&n<=2;
+ if($('#pa')){const sv=$('#sv'),b=sv.getBoundingClientRect(),q=(A.n-A.lo)/(A.hi-A.lo),x=26+348*(f?(q>.5?.1:.9):q);sv.dispatchEvent(new PointerEvent('pointerdown',{clientX:b.left+x*b.width/400,bubbles:true}));$('#pa').click()}
+ else if(A.w)[...document.querySelectorAll('[data-w]')].find(b=>(A.o[b.dataset.w]==A.w)==!f).click()
+ else if(A.art=='dikt')A.slots?tipp(f?'x':A.slots[A.akt].z):tipp(f?A.s.slice(0,-1).replace(' ',''):A.s.slice(0,-1))
+ else if(A.art=='luecke'){const t=A.s.split(' '),q=t.findIndex(x=>x.includes('_'));if($('[data-q]'))$(`[data-q="${f?0:t[q].indexOf('_')}"]`).click();else $(`[data-i="${f?(q+1)%t.length:q}"]`).click()}
+ else if(A.art=='satz'){A.s.split(' ').forEach((x,i)=>{const g=x[0]!=x[0].toLowerCase(),b=$(`[data-i="${i}"]`);if((g&&!(f&&i==0))!=(b.getAttribute('aria-pressed')=='true'))b.click()});$('#pr').click()}
+ else if(A.art=='blitz')tipp(f?A.wort.slice(0,2)+A.wort.slice(3):A.wort)
+ else if(A.v!==undefined&&A.t)[...document.querySelectorAll('[data-o]')].find(b=>b.dataset.o==(f?A.falsch:A.t)).click()
+ else{for(const x of [...A.f])if(!x.ok)tipp(+x.soll+(f?1:0))}}}'''
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=next((x for x in('/usr/bin/google-chrome','/opt/pw-browsers/chromium') if os.path.isfile(x)),None),args=['--no-sandbox']); err=[]
+    def seite(w=390,h=740,uhr=None):
+        c=b.new_context(viewport={'width':w,'height':h},has_touch=True); uhr and c.clock.install(time=uhr); g=c.new_page(); g.on('pageerror',lambda e:err.append(str(e))); return g,c
+    bild=lambda g,n,**k:B and g.screenshot(path=f'{B}/{n}.png',**k)
+    leg(); sv=an(); g,c=seite(); g.goto(U); bild(g,'start'); fae=g.evaluate('Object.keys(FACH)'); print('Fächer:',fae)
+    # 1 Spiele, richtig und falsch, Sterne nachrechnen, Seitenhöhe
+    g.evaluate("S.eigen=['Fahrrad','der Hund','Überraschung'];S.elisten=[{n:'Unit 1',w:[['hello','hallo'],['friend','Freund']],an:1}];S.zeit=null;merk()")
+    for f in fae:
+        g.evaluate(f"start();fachseite('{f}')"); bild(g,f,full_page=True)
+        for k in g.evaluate(f"Object.keys(FACH['{f}'].spiele())"):
+            for ber in((20,100,1000) if f=='mathe' else (0,)):
+                g.evaluate(f"S.tag=null;S.bonus[fach]=tagD();S.bereich={ber or 100};S.hilfe={{}};S.hoeren=false;los('{k}')"); v=g.evaluate('guth()'); anz=g.evaluate('R.anz'); n=0
+                while g.evaluate("!!$('.runde')"):
+                    n+=1; B and n==1 and ber in(0,100) and bild(g,f'{f}_{k}'); g.evaluate(LOES,n==2); ueb=g.evaluate('[document.documentElement.scrollWidth-innerWidth,document.documentElement.scrollHeight-innerHeight]'); g.click('#w')
+                    if ueb[0]>0 or ueb[1]>0: schlecht.append(f'Überlauf {f} {k} {ueb}')
+                ok(f'{f} {k} {ber or ""}',n==anz+1 and g.evaluate('guth()')-v==anz*g.evaluate('FACH[fach]?.wert("'+k+'")'),f'{n} Aufgaben, +{g.evaluate("guth()")-v} Sterne')
+    for w,h in((375,600),(1080,700)):
+        g.set_viewport_size({'width':w,'height':h})
+        o=[(f,k,g.evaluate(f"(setFach('{f}'),los('{k}'),document.documentElement.scrollHeight-innerHeight)")) for f in fae for k in g.evaluate(f"Object.keys(FACH['{f}'].spiele())")]; ok(f'passt auf {w}x{h}',all(x[2]<=12 for x in o),[x for x in o if x[2]>0])
+        w>1000 and bild(g,'tablet')
+    # Wortlisten und Themen im Elternbereich, frühere Liste wird übernommen
+    g,c=seite(); g.goto(U); g.evaluate("S.eigen=['Fahrrad','der Hund'];elternB()"); ok('frühere Liste übernommen',g.evaluate("S.eigen.length==0&&S.dlisten.length==1&&S.dlisten[0].w.length==2&&S.dlisten[0].an==1"))
+    g.click('#dl [data-k=lw1]'); g.click('#dl [data-k=dik]'); ok('Listen aus',g.evaluate("S.dan.lw1===0&&S.dan.dik===0&&$('#dl [data-k=lw1]').getAttribute('aria-pressed')=='false'"))
+    g.click('#dl [data-neu]'); g.fill('#dl input','<b>LW 3'); g.fill('#dl textarea','das Auto, laufen\nder Baum;laufen'); bild(g,'liste_neu',full_page=True); g.click('#dl [data-sp]'); ok('neue Liste',g.evaluate("S.dlisten[1].n=='<b>LW 3'&&S.dlisten[1].w.join()=='das Auto,laufen,der Baum'"))
+    g.click('#dl [data-a="1"]'); g.fill('#dl textarea','das Haus'); g.click('#dl [data-sp]'); ok('Liste geändert',g.evaluate("S.dlisten[1].w.join()=='das Haus'")); g.click('#dl [data-a="0"]'); g.click('#dl [data-lo]'); g.click('#dl [data-lo]'); ok('Liste gelöscht',g.evaluate("S.dlisten.length==1"))
+    for k in('farben','zahlen','tiere'): g.click(f'#ew-t [data-k={k}]')
+    ok('ein Thema bleibt an',g.evaluate("S.ethemen.tiere!==0") and 'muss an bleiben' in g.inner_text('#ew-t .lm')); g.click('#ew-t [data-k=wetter]')
+    g.click('#ew-l [data-neu]'); g.fill('#ew-l textarea','dog'); g.click('#ew-l [data-sp]'); ok('Wortpaar unvollständig','Wortpaar' in g.inner_text('#ew-l .lm')); g.fill('#ew-l textarea','ice cream = Eis, big - groß\nT-shirt=T-Shirt'); g.click('#ew-l [data-sp]'); ok('Wortpaare',g.evaluate("JSON.stringify(S.elisten[0].w)")=='[["ice cream","Eis"],["big","groß"],["T-shirt","T-Shirt"]]',g.evaluate("JSON.stringify(S.elisten[0]?.w)")); ok('Elternbereich passt',g.evaluate('document.documentElement.scrollWidth<=innerWidth')); bild(g,'eltern_listen',full_page=True)
+    g.evaluate("setFach('englisch')"); ok('nur gewählte Themen',g.evaluate("[...Array(30)].every(()=>FACH.englisch.aufgaben('ehoer').every(a=>['tiere','wetter'].includes(a.w.k)))&&FACH.englisch.spiele().ezahl[3]")); g.reload(); ok('Auswahl bleibt',g.evaluate("S.dan.lw1===0&&S.ethemen.wetter==1&&S.elisten.length==1"))
+    g.evaluate("setFach('deutsch');oeffne('eigen')"); bild(g,'listenwahl'); g.click('[data-l=lw2]'); g.click('[data-h="0"]'); ok('eine Liste üben',g.evaluate("R.thema=='lw2'&&[A,...R.l].every(a=>FACH.deutsch.pruef.LW.lw2[1].some(x=>x==((a.vor?a.vor+' ':'')+a.wort)))"))
+    # Vorlesen nachgestellt: gesprochen wird mit Artikel, geschrieben ohne; das Wort ist vor dem zweiten Fehler nie zu sehen
+    c=b.new_context(viewport={'width':390,'height':740},has_touch=True); c.add_init_script("window.G=[];const V=[{name:'Anna',lang:'de-DE',localService:true},{name:'Zarvox',lang:'en-US',localService:true},{name:'Daniel',lang:'en-GB',localService:true}];Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>V,addEventListener(){},cancel(){},speak(u){G.push(u.voice.name+':'+u.text)}}});window.SpeechSynthesisUtterance=function(t){this.text=t}"); g=c.new_page(); g.on('pageerror',lambda e:err.append(str(e))); g.goto(U)
+    g.evaluate("setFach('deutsch');S.hoeren=true;S.dan={lw1:0,dik:0};los('eigen');while(!A.vor)naechste()"); g.wait_for_timeout(400); ok('Diktat spricht den Artikel mit',g.evaluate("G.at(-1)=='Anna:'+A.vor+' '+A.wort"),g.evaluate('G.at(-1)')); bild(g,'diktat')
+    w=g.evaluate('A.wort'); g.evaluate("(async()=>{for(const x of 'xx')document.onkeydown({key:x,preventDefault(){}});document.onkeydown({key:'Enter',preventDefault(){}})})()"); ok('Diktat verrät nichts',w not in g.inner_text('#app') and g.evaluate("!$('#nz')&&!!$('#nh')")); bild(g,'diktat_fehler')
+    g.evaluate("(async()=>{for(const x of A.vor+' '+A.wort)document.onkeydown({key:x,preventDefault(){}});document.onkeydown({key:'Enter',preventDefault(){}})})()"); ok('mit Artikel zählt auch','stimmt' in g.inner_text('#me'))
+    g.evaluate("los('dikt')"); g.wait_for_timeout(400); ok('Satz wird vorgelesen',g.evaluate("G.at(-1)=='Anna:'+A.s") and g.evaluate("!$('#app').textContent.includes(A.s.slice(0,-1))")); g.evaluate("(()=>{for(const x of A.s.slice(0,-1).toLowerCase().replace(' ',''))document.onkeydown({key:x,preventDefault(){}});document.onkeydown({key:'Enter',preventDefault(){}})})()"); bild(g,'satzdiktat')
+    ok('Wörter zugeordnet',g.evaluate("(z=>JSON.stringify([z('Heute war ein Schaf da'.split(' '),'Heute warein Schaf'.split(' ')),z(['Das','ist'],['Das','da','ist'])]))(FACH.deutsch.pruef.zuord)")=='[["Heute","warein","","Schaf",""],["Das","ist"]]',g.evaluate("JSON.stringify(FACH.deutsch.pruef.zuord('Heute war ein Schaf da'.split(' '),'Heute warein Schaf'.split(' ')))"))
+    g.evaluate("setFach('englisch');los('ehoer')"); g.wait_for_timeout(400); ok('Englisch mit britischer Stimme',g.evaluate("G.at(-1)=='Daniel:'+A.w.e") and g.evaluate("!$('#bu').textContent.includes(A.w.e)"),g.evaluate('G.at(-1)')); bild(g,'englisch_hoeren')
+    ok('Wortschatz Englisch',g.evaluate("(({W})=>W.hundert.length==80&&W.hundert[0].e=='twenty-one'&&W.hundert.at(-1).z==100&&Object.values(W).flat().every(x=>x.e&&(x.z||x.d&&x.b)))(FACH.englisch.pruef)"),g.evaluate("FACH.englisch.pruef.W.hundert.length")); ok('immer genau eine richtige Antwort',g.evaluate("Object.keys(FACH.englisch.pruef.TH).every(k=>{S.ethemen=Object.fromEntries(Object.keys(FACH.englisch.pruef.TH).map(x=>[x,x==k?1:0]));return['ehoer','ebild'].every(q=>[...Array(20)].every(()=>FACH.englisch.aufgaben(q).every(a=>a.o.length==(q=='ebild'?3:4)&&a.o.filter(x=>x.e==a.w.e||x.d&&x.d==a.w.d).length==1)))})"))
+    # 2 Zeit: je Fach und gesamt
+    g,c=seite(uhr='2026-12-29T09:00:00'); g.goto(U)
+    def spiel(m):
+        for _ in range(int(m*2)): g.mouse.click(3,500); c.clock.run_for(30000)
+    g.evaluate(f"fachseite('{fae[0]}');los(spieleVon(fach)[0])"); g.mouse.click(3,500); c.clock.run_for(600000); ok('Pause zählt höchstens eine Minute',g.evaluate('min()')<=1)
+    spiel(16); ok('Runde darf zu Ende gespielt werden',g.evaluate("!!$('.runde')&&fzu(fach)")); bild(g,'zeit'); g.click('#x'); ok('Fach zu, anderes angeboten',g.evaluate("!!$('.ende')&&!!$('[data-f]')&&!zu()"),g.inner_text('.gr')); bild(g,'fachzu'); g.click('[data-f]'); ok('anderes Fach offen',g.evaluate(f"fach=='{fae[1]}'&&!fzu(fach)")); g.evaluate('start()'); bild(g,'start2')
+    g.evaluate(f"fachseite('{fae[0]}')"); ok('gesperrtes Fach bleibt zu',g.evaluate("!!$('.gr')")); g.click('#h'); spiel(15); g.evaluate('start()'); ok('gesamt zu',g.evaluate("zu()&&!!$('.sperre')")); g.reload(); ok('auch nach Neustart',g.evaluate("!!$('.sperre')")); bild(g,'sperre')
+    g.click('#wt'); ok('Rechenaufgabe davor',g.evaluate("!!$('#gf')&&!$('#sz')")); t=g.inner_text('.rechnung'); x,z=map(int,re.findall(r'[0-9]+',t)); g.fill('#gi',str(x*x+(z if '+' in t else -z))); g.keyboard.press('Enter'); g.click('#zf'); ok('Eltern geben einmal Zeit',g.evaluate(f"limit()==60&&flimit()==30&&!fzu('{fae[0]}')&&$('#zf').disabled")); bild(g,'eltern',full_page=True)
+    g.click('#r'); g.click('#r'); ok('Löschen setzt Zeit nicht zurück',g.evaluate('limit()==60&&min()>=30')); c.clock.set_system_time('2026-12-30T08:00:00'); g.evaluate('start()'); ok('morgen wieder frei',g.evaluate(f"!!$('.heim')&&limit()==30&&fRest('{fae[0]}')==15"))
+    # 3 Garage, Extras, Rennen
+    g,c=seite(); g.goto(U); g.evaluate("S.sterne=6000;garage()"); v=0
+    # alles, was es gibt, einmal kaufen: Auto 0 mit allen Teilen, dann die übrigen Autos
+    def kauf():
+        n=0
+        while g.evaluate("(()=>{const b=[...document.querySelectorAll('[data-k],[data-d],[data-a],[data-c]')].find(b=>b.querySelector('.pr svg')||b.dataset.c&&!b.querySelector('i'));if(b)b.click();return !!b})()"):
+            pr=g.evaluate('wahl.preis'); h=guth=g.evaluate('guth()'); g.click('#ka'); n+=pr; assert g.evaluate('guth()')==guth-pr
+        return n
+    for r in('lack','rad','kar','licht','motor','ext'): g.click(f'[data-r={r}]'); v+=kauf(); bild(g,'garage_'+r,full_page=True)
+    ok('alle Teile gekauft',g.evaluate("TEILE.every(x=>S.tun[0][x[0]])&&new Set(TEILE.filter(x=>S.tun[0][x[0]]==1).map(x=>x[4])).size==TEILE.filter(x=>S.tun[0][x[0]]==1).length"))
+    g.fill('#ki','blitz <9'); g.click('#ks'); g.click('[data-r=rad]'); g.click('[data-k=felgen]'); ok('Teil umschalten',g.evaluate("S.tun[0].felgen==1&&S.tun[0].r_gold==2")); g.click('[data-k=felgen]'); ok('Teil ausschalten',g.evaluate("S.tun[0].felgen==2"))
+    g.click('[data-r=auto]'); v+=kauf(); g.click('[data-a="0"]'); g.fill('#an','<b>Flitzi'); g.click('#as'); ok('Name fürs Auto',g.evaluate("autoName(0)=='<b>Flitzi'&&$('.hn b').textContent=='<b>Flitzi'"))
+    ok('alle Autos zeichnen',g.evaluate("AUTOS.every((_,i)=>TEILE.every(x=>!/undefined|NaN/.test(autoG(i,false,{[x[0]]:1}))))"))
+    ok('Käufe stimmen',g.evaluate('S.weg')==v,v); ok('Kennzeichen',g.evaluate("meinKz()=='BLITZ 9'")); bild(g,'garage'); g.click('#z'); bild(g,'start3')
+    v=g.evaluate('guth()'); g.click('#rn'); g.click('#rs'); g.wait_for_timeout(3300); g.evaluate("window.ti=setInterval(()=>$('#pe')?.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})),110)"); g.wait_for_timeout(2500); bild(g,'rennen'); g.wait_for_selector('.gr',timeout=40000); ok('Rennen gewonnen',g.evaluate('S.renn.g')==1 and g.evaluate('guth()')==v-5)
+    # 4 Einlösen und verstecktes Menü
+    g.evaluate('clearInterval(ti);elternB()'); v=g.evaluate('guth()'); g.fill('#en','50'); g.click('#eb'); g.click('#eb'); ok('Einlösen',g.evaluate('guth()')==v-50); g.click('#er'); ok('Rückgängig',g.evaluate('guth()')==v)
+    # Spielstand sichern und wiederherstellen: ohne Teilen-Menü als Download, mit Teilen-Menü nachgestellt
+    g.evaluate("Object.defineProperty(navigator,'canShare',{value:undefined,configurable:true})")
+    with g.expect_download() as dl: g.click('#sich-b')
+    si=T+'/sicherung.txt'; dl.value.save_as(si); soll=g.evaluate('JSON.stringify({...S,zeit:0})'); ok('Sicherung als Datei',json.load(open(si,encoding='utf-8'))['v']==g.evaluate('VERSION') and g.inner_text('#sich-d')!='noch nie',dl.value.suggested_filename)
+    g.evaluate("S=LEER();S.zeit={d:tagD(),s:60,x:0,e:0};merk();elternB()"); g.set_input_files('#sich-f',si); g.wait_for_selector('#sich-j'); ok('vor dem Bestätigen unverändert',g.evaluate('S.sterne')==0); bild(g,'wiederherstellen',full_page=True)
+    g.click('#sich-j'); ok('Wiederherstellen',g.evaluate('JSON.stringify({...S,zeit:0})')==soll and g.evaluate("S.zeit.s==60&&localStorage.getItem(SP)==JSON.stringify(S)")); bild(g,'wiederhergestellt')
+    g.click('#sich-u'); ok('Wiederherstellen rückgängig',g.evaluate('S.sterne')==0); g.set_input_files('#sich-f',si); g.click('#sich-j')
+    d0=json.load(open(si,encoding='utf-8'))
+    for n,x,t in (('fremde Datei','hallo','keine Sicherung'),('neuere Version',json.dumps({**d0,'v':'100.0.0'}),'neueren Version'),('beschädigt',json.dumps({**d0,'s':{**d0['s'],'autos':[99]}}),'beschädigt'),('falscher Typ',json.dumps({**d0,'s':{**d0['s'],'sterne':'5'}}),'beschädigt')):
+        g.set_input_files('#sich-f',dict(name='x.txt',mimeType='text/plain',buffer=x.encode())); g.wait_for_function("$('#sich-m').textContent&&!/wiederhergestellt/.test($('#sich-m').textContent)"); ok('abgelehnt: '+n,t in g.inner_text('#sich-m') and g.evaluate("!$('#sich-j')") and g.evaluate('JSON.stringify({...S,zeit:0})')==soll,g.inner_text('#sich-m')); g.evaluate('sicherung()')
+    g.evaluate("S.sich=0;sicherung();Object.defineProperty(navigator,'canShare',{value:()=>true,configurable:true});Object.defineProperty(navigator,'share',{value:async d=>{throw new DOMException('','AbortError')},configurable:true})"); g.click('#sich-b'); g.wait_for_function("$('#sich-m').textContent"); ok('Teilen abgebrochen',g.evaluate('S.sich')==0 and 'Abgebrochen' in g.inner_text('#sich-m'))
+    g.evaluate("Object.defineProperty(navigator,'share',{value:async d=>{window.gt=await d.files[0].text()},configurable:true})"); g.click('#sich-b'); g.wait_for_function("S.sich>0"); ok('Teilen-Menü',g.evaluate("pruefSich(gt).s.sterne==S.sterne")); g.evaluate("S.sich=Date.now()-40*864e5;sicherung()"); ok('Erinnerung nach 30 Tagen','über einen Monat' in g.inner_text('#si')); ok('Elternbereich nicht zu breit',g.evaluate('document.documentElement.scrollWidth<=innerWidth')); v=g.evaluate('guth()')
+    ok('keine doppelten Kennungen',not g.evaluate("[...document.querySelectorAll('[id]')].map(e=>e.id).filter((x,i,a)=>a.indexOf(x)!=i)"),g.evaluate("[...document.querySelectorAll('[id]')].map(e=>e.id).filter((x,i,a)=>a.indexOf(x)!=i)"))
+    for _ in range(7): g.click('#ve')
+    g.fill('#dc','11111'); g.fill('#dn','9'); g.click('#db'); ok('falscher Code',g.evaluate('guth()')==v and g.input_value('#dc')=='')
+    # 5 Updates mit erhaltenem Spielstand
+    sv.shutdown(); sv.server_close(); alt=os.environ.get('ALT','origin/main'); leg(ref=alt); sv=an(); g,c=seite(); g.goto(U); g.wait_for_function('navigator.serviceWorker.controller')
+    g.evaluate("S.sterne=137;S.weg=26;S.autos=[0,2];S.auto=2;S.tun={2:{felgen:1,lack:'#0f94a0'}};S.stat={nachbar100:'1101'};S.eigen=['Fahrrad'];S.zeit={d:tagD(),s:480,x:0,e:0};merk()"); leg(); subprocess.run(['python3','werkzeug/version.py','99.0.0'],cwd=Z,stdout=subprocess.DEVNULL)
+    g.reload()
+    for _ in range(20):
+        g.wait_for_timeout(500)
+        try:
+            if g.evaluate("typeof VERSION!='undefined'&&VERSION=='99.0.0'"): break
+            g.evaluate("typeof start=='function'&&start()")
+        except Exception: pass # Seite lädt sich gerade neu
+    g.wait_for_timeout(500)
+    ok(f'Update von {alt}',g.evaluate("VERSION=='99.0.0'&&guth()==111&&S.auto==2&&S.autos.length==2&&S.tun[2].felgen==1&&S.stat.nachbar100=='1101'&&min()==8&&(FACH.deutsch.spiele(),S.dlisten[0].w[0]=='Fahrrad')"),g.evaluate('[VERSION,guth(),S.auto,min()]')); bild(g,'nachupdate')
+    g.wait_for_timeout(4000); sv.shutdown(); sv.server_close(); g.evaluate('start()'); g.click('#ub')
+    for _ in range(80):
+        g.wait_for_timeout(500)
+        if not re.match('Suche|Update wird',g.inner_text('#um')): break
+    ok('Update ohne Internet',g.evaluate("!$('#ub').disabled&&guth()==111&&/Keine Verbindung|kam nicht ganz an|zu lange/.test($('#um').textContent)"),g.inner_text('#um')+f' ({_*.5} s)'); c.set_offline(True); g.reload(); g.wait_for_timeout(500); ok('Start ohne Internet',g.evaluate(f"guth()==111&&Object.keys(FACH).length=={len(fae)}"))
+    ok('keine Programmfehler',not err,err[:3])
+shutil.rmtree(T,ignore_errors=True)
+for f in glob.glob(R+'/**/*',recursive=True):
+    if os.path.isfile(f) and f.endswith(('.js','.html','.md','.py')) and re.search('83'+'514|jon'+'as',open(f,encoding='utf-8').read(),re.I): schlecht.append('Privates im Quelltext: '+f)
+print('\nALLES IN ORDNUNG' if not schlecht else '\nFEHLER: '+'; '.join(schlecht)); sys.exit(bool(schlecht))
