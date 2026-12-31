@@ -75,23 +75,25 @@ function aTafel(){if(!Object.keys(S.nab).length)return'<div class="kasten" style
 const X0=26,XW=348;let lo,hi;const xv=v=>X0+XW*(v-lo)/(hi-lo);
 function strasse(marken,innen=''){return`<div class="buehne"><svg id="sv" viewBox="0 0 400 156">${deko(S.strecke)[0]}<path d="M0 84Q100 58 210 80T400 72V156H0Z" fill="var(--hueg)"/><path d="M0 122H400V156H0Z" fill="var(--bod)"/><g transform="translate(0 8)">${deko(S.strecke)[1]}</g><path d="M0 96H400V122H0Z" fill="var(--str)"/><path d="M0 109H400" stroke="#fff" stroke-width="2.500" stroke-dasharray="12 10"/>${marken}<g id="bo"></g>${innen}<g id="au" class="fahr" style="transition-duration:${tempo()}"><g id="ri" transform="translate(-27 78) scale(.675)">${autoG(S.auto)}</g><g id="bl"></g></g></svg></div>`}
 const marke=(v,h)=>`<path d="M${xv(v)} 122v${h}" stroke="#1d2a3a" stroke-width="${h>7?3:2}"/>`;
+// ein Strich je Zahl (Schritt u), Fünfer und Zehner länger und dicker; kurz(v) = dort steht eine Zahl darunter
+const strahl=(u,kurz=()=>false)=>{let m='';for(let v=lo;v<=hi;v+=u){const f=!(v%(5*u));m+=`<path class="sk" d="M${xv(v)} 121V${kurz(v)?133:f?145:132}" stroke="#1d2a3a" stroke-width="${f?5:2.5}"/>`}return m};
 const label=(v,x=xv(v))=>`<text x="${x}" y="150" text-anchor="middle" font-size="18" font-weight="800" fill="#1d2a3a">${v}</text>`;
-const schild=v=>`<rect x="${xv(v)-22}" y="130" width="44" height="24" rx="6" fill="#1450a3"/><text x="${xv(v)}" y="148" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">${v}</text>`;
+const schild=v=>`<rect x="${xv(v)-22}" y="133" width="44" height="22" rx="6" fill="#1450a3"/><text x="${xv(v)}" y="150" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">${v}</text>`;
 const hin=(v,b)=>{$('#au').style.transform=`translate(${xv(v)}px,0px)`;$('#bl').innerHTML=b?`<rect x="-23" y="46" width="46" height="26" rx="8" fill="#fff" stroke="#1450a3" stroke-width="2.500"/><text y="65.500" text-anchor="middle" font-size="18" font-weight="800" fill="#1450a3">${v}</text>`:''};
 const bogen=(a,b,t)=>{$('#bo').innerHTML+=`<path d="M${xv(a)} 74Q${(xv(a)+xv(b))/2} -18 ${xv(b)} 74" fill="none" stroke="var(--bog)" stroke-width="3.500" stroke-linecap="round"/><text x="${(xv(a)+xv(b))/2}" y="20" text-anchor="middle" font-size="18" font-weight="800" fill="var(--bog)">${t}</text>`};
 
-/* 1c Blitz-Abstand: Striche zum Abzählen erscheinen erst nach der Antwort, dazu der Weg über 5, 10 oder 15 */
-function zAbstand(){const{a,b,soll,rueck}=A,von=rueck?b:a,bis=rueck?a:b;lo=b<=10?0:a>=10?10:0;hi=b<=10?10:20;const sch=v=>`<rect x="${xv(v)-15}" y="127" width="30" height="24" rx="6" fill="#1450a3"/><text x="${xv(v)}" y="145" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">${v}</text>`;
-$('#fr').textContent=`Wie weit ist es von der ${von} ${rueck?'zurück ':''}bis zur ${bis}?`;$('#bu').innerHTML=strasse('<g id="ma"></g>'+sch(a)+sch(b));if(rueck)$('#ri').setAttribute('transform','translate(27 78) scale(-.675 .675)');$('#au').style.transition='none';hin(von);
+/* 1c Blitz-Abstand: ein Strich je Zahl ist von Anfang an zu sehen (Vorgabe), nach der Antwort dazu der Weg über 5, 10 oder 15 */
+function zAbstand(){const{a,b,soll,rueck}=A,von=rueck?b:a,bis=rueck?a:b;lo=b<=10?0:a>=10?10:0;hi=b<=10?10:20;const sch=v=>`<rect x="${xv(v)-15}" y="133" width="30" height="22" rx="6" fill="#1450a3"/><text x="${xv(v)}" y="150" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">${v}</text>`;
+$('#fr').textContent=`Wie weit ist es von der ${von} ${rueck?'zurück ':''}bis zur ${bis}?`;$('#bu').innerHTML=strasse(strahl(1,v=>v==a||v==b)+sch(a)+sch(b)+'<g id="ma"></g>');if(rueck)$('#ri').setAttribute('transform','translate(27 78) scale(-.675 .675)');$('#au').style.transition='none';hin(von);
 $('#un').innerHTML=`<div class="tasten nwahl">${A.o.map(x=>`<button data-z="${x}">${x}</button>`).join('')}</div>`;const t0=performance.now();
 app.querySelectorAll('[data-z]').forEach(k=>k.onclick=()=>{if(A.fertig)return;const ms=performance.now()-t0,gut=+k.dataset.z==soll,flott=gut&&ms<ASCHNELL;if(!A.wdh){nMerk(A.k,gut,ms,S.nab,ASCHNELL);if(flott)S.nab[A.k].r=rueck?1:0}if(!gut){A.fehl++;tAch()}
- let m='';for(let i=lo;i<=hi;i++)m+=marke(i,i%5?5:9);$('#ma').innerHTML=m;const h=aHalt(a,b);if(h){bogen(a,h,h-a);bogen(h,b,b-h);$('#ma').innerHTML+=sch(h).replace('#1450a3','#4b5b6e')}else bogen(a,b,soll);
+ const h=aHalt(a,b);if(h){bogen(a,h,h-a);bogen(h,b,b-h);$('#ma').innerHTML=sch(h).replace('#1450a3','#4b5b6e')}else bogen(a,b,soll);
  $('#au').style.transition=`transform ${flott?.6:1.8}s`;hin(bis);
  geschafft(`${flott?'Das war blitzschnell. ':''}Von ${von} ${rueck?'zurück ':''}bis ${bis} sind es ${soll}${h?`: ${Math.abs(h-von)} bis zur ${h}, dann noch ${Math.abs(bis-h)}`:''}.${gut||A.wdh?'':' Die Aufgabe kommt noch einmal.'}`,'nabst20')})}
 
 /* 2 Zehnerübergang: erst in Schritten, nach drei fehlerfreien Aufgaben direkt; bei Fehlern wieder in Schritten */
 function zZehner(){const m=A.art=='minus',o=m?'−':'+',hk=A.art+S.bereich+(A.u>1?'z':''),name=A.u==10?'Hunderter':'Zehner',bs=A.u==10?'zum Hunderter':'zum Zehner';lo=A.stop-10*A.u;hi=A.stop+10*A.u;A.hilf=A.wdh||(S.hilfe[hk]||0)<3;
-let mk='';for(let i=0;i<=20;i++)mk+=marke(lo+i*A.u,i%10==0?11:i%5==0?8:5);
+const mk=strahl(A.u,v=>v%(10*A.u)==0);
 $('#bu').innerHTML=`<div class="rechnung" id="re"></div>`+strasse(mk+label(lo,Math.max(xv(lo),20))+schild(A.stop)+label(hi,Math.min(xv(hi),380)));
 if(m)$('#ri').setAttribute('transform','translate(27 78) scale(-.675 .675)');hin(A.a,true);tasten();
 const kat=A.art;
