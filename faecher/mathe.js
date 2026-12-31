@@ -22,13 +22,13 @@ function mBlitz(da){const l=NALLE.filter(k=>!da.has(k));let z=Math.random()*l.re
  const vor=k[0]=='v',n=+k.slice(1),soll=vor?n-1:n+1,geg=vor?n+1:n-1,ok=x=>x>=0&&x<=20,rest=misch([n-2,n+2,n-3,n+3].filter(ok));
  return{art:'nb',k,n,vor,soll,o:misch([soll,...(ok(geg)?[geg]:[]),...rest].slice(0,3))}}
 function nMerk(k,gut,ms,st=S.nbl,grenze=NSCHNELL){if(ms>60000)return;const x=st[k]||{f:0,d:''};if(!gut)x.f=0;else if(ms>=grenze)x.f=Math.max(0,x.f-1);else if(x.d!=tagD()){x.f=Math.min(3,x.f+1);x.d=tagD()}st[k]=x}
-/* Blitz-Abstand: wie weit von a bis b, Abstand 2 bis 10. S.nab['2-8'] wie S.nbl. Drei Gruppen: bis 10, 10 bis 20, über die 10; die nächste kommt dazu, wenn die Hälfte der vorigen sitzt */
+/* Blitz-Abstand: wie weit von a bis b, Abstand 2 bis 10. S.nab['2-8'] wie S.nbl, dazu r = zuletzt schnell gelöste Richtung (1 = zurück); danach kommt die andere, so sitzt ein Paar erst in beiden. Drei Gruppen: bis 10, 10 bis 20, über die 10; die nächste kommt dazu, wenn die Hälfte der vorigen sitzt */
 const ASCHNELL=4000,AGR=[[],[],[]];for(let a=1;a<=18;a++)for(let b=a+2;b<=Math.min(20,a+10);b++)AGR[b<=10?0:a>=10?1:2].push(a+'-'+b);
 const aSitzt=l=>l.filter(k=>S.nab[k]?.f>=NSITZT).length,aDran=()=>AGR.filter((_,i)=>AGR.slice(0,i).every(l=>aSitzt(l)>=l.length/2)).flat();
 // Zwischenhalt für die Erklärung: über 5, 10 oder 15
 const aHalt=(a,b)=>a<10&&b>10?10:a<5&&b>5?5:a<15&&b>15&&a>=10?15:0;
 function mAbstand(da){const l=aDran().filter(k=>!da.has(k));let z=Math.random()*l.reduce((s,k)=>s+nGew(k,S.nab),0);const k=l.find(x=>(z-=nGew(x,S.nab))<0)||l[0];da.add(k);
- const[a,b]=k.split('-').map(Number),soll=b-a;return{art:'ab',k,a,b,soll,o:misch([soll,...misch([soll-1,soll+1,aus([soll-2,soll+2])].filter(x=>x>0)).slice(0,2)])}}
+ const[a,b]=k.split('-').map(Number),soll=b-a,x=S.nab[k],rueck=x?.f?!x.r:Math.random()<.5;return{art:'ab',k,a,b,rueck,soll,o:misch([soll,...misch([soll-1,soll+1,aus([soll-2,soll+2])].filter(x=>x>0)).slice(0,2)])}}
 const kenn=a=>[a.art,a.n,a.a,a.b,a.lo].join();
 
 const bild={
@@ -69,7 +69,7 @@ function nTafel(){if(!Object.keys(S.nbl).length)return'<div class="kasten" style
  return`<div class="kasten" style="margin:0" id="nt">${reihe('Was kommt davor?','v')}${reihe('Was kommt danach?','n')}<p class="leise">${NALLE.filter(k=>nStand(k)==2).length} von ${NALLE.length} sitzen. ✓ sitzt: an ${NSITZT} Tagen richtig und in unter ${NSCHNELL/1000} Sekunden. · übt noch. Ohne Zeichen: noch nicht dran.</p></div>`}
 
 function aTafel(){if(!Object.keys(S.nab).length)return'<div class="kasten" style="margin:0">Blitz-Abstand wurde noch nicht gespielt.</div>';
- const w=AGR.flat().filter(k=>nStand(k,S.nab)==1),d=aDran();return`<div class="kasten" style="margin:0" id="at">${['Zahlen bis 10','Zahlen von 10 bis 20','Über die 10'].map((t,i)=>`<div class="bal"><span>${t}</span><span>${d.includes(AGR[i][0])||aSitzt(AGR[i])?`${aSitzt(AGR[i])} von ${AGR[i].length} sitzen`:'kommt später'}</span></div>`).join('')}<p class="leise" style="margin-top:8px">${w.length?`Übt noch: ${w.slice(0,12).map(k=>k.replace('-',' bis ')).join(', ')}${w.length>12?` und ${w.length-12} weitere`:''}. `:''}Sitzt heißt: an ${NSITZT} Tagen richtig und in unter ${ASCHNELL/1000} Sekunden. Die nächste Gruppe kommt dazu, wenn die Hälfte der vorigen sitzt.</p></div>`}
+ const w=AGR.flat().filter(k=>nStand(k,S.nab)==1),d=aDran();return`<div class="kasten" style="margin:0" id="at">${['Zahlen bis 10','Zahlen von 10 bis 20','Über die 10'].map((t,i)=>`<div class="bal"><span>${t}</span><span>${d.includes(AGR[i][0])||aSitzt(AGR[i])?`${aSitzt(AGR[i])} von ${AGR[i].length} sitzen`:'kommt später'}</span></div>`).join('')}<p class="leise" style="margin-top:8px">${w.length?`Übt noch: ${w.slice(0,12).map(k=>k.replace('-',' bis ')).join(', ')}${w.length>12?` und ${w.length-12} weitere`:''}. `:''}Sitzt heißt: an ${NSITZT} Tagen richtig und in unter ${ASCHNELL/1000} Sekunden, einmal vor und einmal zurück. Die nächste Gruppe kommt dazu, wenn die Hälfte der vorigen sitzt.</p></div>`}
 
 /* Straße als Zahlenstrahl */
 const X0=26,XW=348;let lo,hi;const xv=v=>X0+XW*(v-lo)/(hi-lo);
@@ -81,13 +81,13 @@ const hin=(v,b)=>{$('#au').style.transform=`translate(${xv(v)}px,0px)`;$('#bl').
 const bogen=(a,b,t)=>{$('#bo').innerHTML+=`<path d="M${xv(a)} 74Q${(xv(a)+xv(b))/2} -18 ${xv(b)} 74" fill="none" stroke="var(--bog)" stroke-width="3.500" stroke-linecap="round"/><text x="${(xv(a)+xv(b))/2}" y="20" text-anchor="middle" font-size="18" font-weight="800" fill="var(--bog)">${t}</text>`};
 
 /* 1c Blitz-Abstand: Striche zum Abzählen erscheinen erst nach der Antwort, dazu der Weg über 5, 10 oder 15 */
-function zAbstand(){const{a,b,soll}=A;lo=b<=10?0:a>=10?10:0;hi=b<=10?10:20;const sch=v=>`<rect x="${xv(v)-15}" y="127" width="30" height="24" rx="6" fill="#1450a3"/><text x="${xv(v)}" y="145" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">${v}</text>`;
-$('#fr').textContent=`Wie weit ist es von der ${a} bis zur ${b}?`;$('#bu').innerHTML=strasse('<g id="ma"></g>'+sch(a)+sch(b));$('#au').style.transition='none';hin(a);
+function zAbstand(){const{a,b,soll,rueck}=A,von=rueck?b:a,bis=rueck?a:b;lo=b<=10?0:a>=10?10:0;hi=b<=10?10:20;const sch=v=>`<rect x="${xv(v)-15}" y="127" width="30" height="24" rx="6" fill="#1450a3"/><text x="${xv(v)}" y="145" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">${v}</text>`;
+$('#fr').textContent=`Wie weit ist es von der ${von} ${rueck?'zurück ':''}bis zur ${bis}?`;$('#bu').innerHTML=strasse('<g id="ma"></g>'+sch(a)+sch(b));if(rueck)$('#ri').setAttribute('transform','translate(27 78) scale(-.675 .675)');$('#au').style.transition='none';hin(von);
 $('#un').innerHTML=`<div class="tasten nwahl">${A.o.map(x=>`<button data-z="${x}">${x}</button>`).join('')}</div>`;const t0=performance.now();
-app.querySelectorAll('[data-z]').forEach(k=>k.onclick=()=>{if(A.fertig)return;const ms=performance.now()-t0,gut=+k.dataset.z==soll,flott=gut&&ms<ASCHNELL;if(!A.wdh)nMerk(A.k,gut,ms,S.nab,ASCHNELL);if(!gut){A.fehl++;tAch()}
+app.querySelectorAll('[data-z]').forEach(k=>k.onclick=()=>{if(A.fertig)return;const ms=performance.now()-t0,gut=+k.dataset.z==soll,flott=gut&&ms<ASCHNELL;if(!A.wdh){nMerk(A.k,gut,ms,S.nab,ASCHNELL);if(flott)S.nab[A.k].r=rueck?1:0}if(!gut){A.fehl++;tAch()}
  let m='';for(let i=lo;i<=hi;i++)m+=marke(i,i%5?5:9);$('#ma').innerHTML=m;const h=aHalt(a,b);if(h){bogen(a,h,h-a);bogen(h,b,b-h);$('#ma').innerHTML+=sch(h).replace('#1450a3','#4b5b6e')}else bogen(a,b,soll);
- $('#au').style.transition=`transform ${flott?.6:1.8}s`;hin(b);
- geschafft(`${flott?'Das war blitzschnell. ':''}Von ${a} bis ${b} sind es ${soll}${h?`: ${h-a} bis zur ${h}, dann noch ${b-h}`:''}.${gut||A.wdh?'':' Die Aufgabe kommt noch einmal.'}`,'nabst20')})}
+ $('#au').style.transition=`transform ${flott?.6:1.8}s`;hin(bis);
+ geschafft(`${flott?'Das war blitzschnell. ':''}Von ${von} ${rueck?'zurück ':''}bis ${bis} sind es ${soll}${h?`: ${Math.abs(h-von)} bis zur ${h}, dann noch ${Math.abs(bis-h)}`:''}.${gut||A.wdh?'':' Die Aufgabe kommt noch einmal.'}`,'nabst20')})}
 
 /* 2 Zehnerübergang: erst in Schritten, nach drei fehlerfreien Aufgaben direkt; bei Fehlern wieder in Schritten */
 function zZehner(){const m=A.art=='minus',o=m?'−':'+',hk=A.art+S.bereich+(A.u>1?'z':''),name=A.u==10?'Hunderter':'Zehner',bs=A.u==10?'zum Hunderter':'zum Zehner';lo=A.stop-10*A.u;hi=A.stop+10*A.u;A.hilf=A.wdh||(S.hilfe[hk]||0)<3;
@@ -127,7 +127,7 @@ $('#pa').onclick=()=>{const ab=Math.abs(pos-A.n),mi=lo+w/2;const flagge=()=>{$('
 
 const WERT={20:1,100:2,1000:3},MACH={nachbar:mNachbar,zehner:mZehner,strich:mStrich},ZEIGE={nachbar:zNachbar,nblitz:zBlitz,nabst:zAbstand,zehner:zZehner,strich:zStrich};
 // Alle Spiele; Eltern schalten sie einzeln aus (S.man, fehlender Eintrag = an)
-const alle=()=>({nachbar:['Wer wohnt nebenan?','Finde die Nachbarn der Zahl.',bild.nachbar()],nblitz:['Blitz-Nachbarn','Was kommt davor, was danach? Zahlen bis 20.',bild.nblitz()],nabst:['Blitz-Abstand','Wie weit ist es von Zahl zu Zahl? Bis 20.',bild.nabst()],zehner:[S.bereich==1000?'Über Zehner und Hunderter':'Über den Zehner','Fahr erst zum Zehner, dann den Rest.',bild.zehner()],strich:['Wo parkt das Auto?','Schätze, wo die Zahl auf der Straße liegt.',bild.strich()]});
+const alle=()=>({nachbar:['Wer wohnt nebenan?','Finde die Nachbarn der Zahl.',bild.nachbar()],nblitz:['Blitz-Nachbarn','Was kommt davor, was danach? Zahlen bis 20.',bild.nblitz()],nabst:['Blitz-Abstand','Wie weit ist es, vor und zurück? Bis 20.',bild.nabst()],zehner:[S.bereich==1000?'Über Zehner und Hunderter':'Über den Zehner','Fahr erst zum Zehner, dann den Rest.',bild.zehner()],strich:['Wo parkt das Auto?','Schätze, wo die Zahl auf der Straße liegt.',bild.strich()]});
 function fertig(t,kat){geschafft(t,kat+S.bereich)}
 fachNeu('mathe',{titel:'Mathe',name:'Zahlenstraße',unter:'Nachbarzahlen und Zehnerübergang',leer:{bereich:100,hilfe:{},man:{},nbl:{},nab:{}},
 symbol:'<svg viewBox="0 0 180 180" aria-hidden="true"><path d="M0 0H180V180H0Z" fill="#bfe3f7"/><path d="M0 104Q60 78 110 98T180 90V180H0Z" fill="#6fb65a"/><path d="M0 118H180V164H0Z" fill="#3b434f"/><rect x="50" y="16" width="80" height="48" rx="12" fill="#1450a3" stroke="#fff" stroke-width="5"/><text x="90" y="53" font-size="37" font-weight="800" fill="#fff" text-anchor="middle">10</text><g transform="translate(20 72) scale(1.75)"><path d="M8 30V20Q9 15 16 14L24 5Q26 3 30 3H48Q52 3 55 6L62 15 70 17Q74 18 74 23V30Z" fill="#d8352a"/><path d="M25 14L30 7H39V14ZM42 14V7H48L55 14Z" fill="#d9f1ff"/><circle cx="20" cy="31" r="7" fill="#20262e"/><circle cx="60" cy="31" r="7" fill="#20262e"/><circle cx="20" cy="31" r="3" fill="#cfd8e0"/><circle cx="60" cy="31" r="3" fill="#cfd8e0"/></g></svg>',
@@ -139,6 +139,6 @@ aufgaben(k){const l=[],da=new Set;if(k=='nblitz'||k=='nabst')return[...Array(RUN
 zeige:()=>ZEIGE[R.k](),
 stand:()=>[20,100,1000].map(b=>[`Zahlen bis ${b}`,[['nachbar','Nachbarzahlen'],...(b==20?[['nblitz','Blitz-Nachbarn'],['nabst','Blitz-Abstand']]:[]),['nzehner','Nachbarzehner und -hunderter'],['plus','Plus über den Zehner'],['minus','Minus über den Zehner'],['strich','Zahlen auf der Straße schätzen']].map(([k,n])=>[k+b,n])]),
 eltern:()=>`<h2>Mathe: Spiele</h2><p class="leise" style="margin-bottom:8px">Ausgeschaltete Spiele sind in Mathe nicht zu sehen. Sterne und Lernstand bleiben erhalten.</p><div class="kasten" style="margin:0" id="mm"></div><h2>Mathe: Nachbarzahlen bis 20</h2>${nTafel()}<h2>Mathe: Abstände bis 20</h2>${aTafel()}`,
-elternBind(){listen({id:'mm',an:'man',fest:Object.entries(alle()).map(([k,x])=>[k,x[0],x[1]]),std:()=>1,mind:1,mindT:'Ein Spiel muss an bleiben.'})},
+elternBind(){listen({id:'mm',an:'man',fest:Object.entries(alle()).map(([k,x])=>[k,x[0],x[1]]),std:()=>1,mind:1,mindT:'Ein Spiel muss an bleiben.',nach:sternR})},
 hilfe:'Blitz-Nachbarn und Blitz-Abstand üben immer die Zahlen bis 20 und messen still, wie schnell die Antwort kommt. Zahlen, die noch nicht sitzen, kommen öfter dran. Der Zehnerübergang läuft zuerst in drei Schritten: bis zum Zehner, Rest bestimmen, weiterfahren. Nach drei fehlerfreien Aufgaben fragt das Spiel direkt nach dem Ergebnis, nach einem Fehler wieder in Schritten. Je richtiger Aufgabe gibt es bis 20 einen Stern, bis 100 zwei und bis 1000 drei, beim Parken auf der Straße und bei den Blitz-Spielen immer einen.',
 pruef:{AGR,aDran,aHalt,mBlitz,nMerk,nStand,NALLE,mNachbar,mZehner,mStrich}})}

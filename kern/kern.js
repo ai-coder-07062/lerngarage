@@ -1,7 +1,7 @@
 'use strict';
 /* Lerngarage, gemeinsamer Kern: Speicher, Sterne, Garage, Rennen, Spielzeit, Elternbereich, Runden, Updates.
    Ein Fach steht in faecher/<name>.js und meldet sich mit fachNeu() an, siehe werkzeug/LIESMICH.md. */
-const VERSION='2.11.0';
+const VERSION='2.12.0';
 const $=s=>document.querySelector(s),app=$('#app');
 const zuf=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),aus=l=>l[zuf(0,l.length-1)];
 const misch=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=zuf(0,i);[l[i],l[j]]=[l[j],l[i]]}return l};
@@ -15,7 +15,7 @@ const fachAn=k=>!!(S.fan[k]??1),faecher=()=>Object.keys(FACH).filter(fachAn);
 const spieleVon=k=>Object.keys(FACH[k].spiele()).filter(x=>!FACH[k].spiele()[x][3]);
 
 /* ---------- Speicher (nur auf diesem Gerät). SP und vorhandene Felder nie ändern, sonst ist der Spielstand weg ---------- */
-const SP='zahlenstrasse',LEER=()=>Object.assign({ton:true,sterne:0,auto:0,zeit:null,bonus:{},sich:0,renn:null,duell:null,pin:'',pinf:null,prot:[],tag:null,hat:[],klang:'',strecke:'std',kz:'',extra:0,ein:[],fan:{},autos:[0],tun:{},weg:0,stat:{}},...Object.values(FACH).map(f=>structuredClone(f.leer||{})));
+const SP='zahlenstrasse',LEER=()=>Object.assign({ton:true,sterne:0,auto:0,zeit:null,bonus:{},sich:0,renn:null,duell:null,pin:'',pinf:null,prot:[],tag:null,runden:null,hat:[],klang:'',strecke:'std',kz:'',extra:0,ein:[],fan:{},autos:[0],tun:{},weg:0,stat:{}},...Object.values(FACH).map(f=>structuredClone(f.leer||{})));
 let S=LEER(),roh={};try{roh=JSON.parse(localStorage.getItem(SP)||'{}');S=Object.assign(S,roh)}catch(e){}
 // ganz alte Spielstände (vor 1.2.0) kannten keinen Kauf: damals freigeschaltete Autos bleiben
 if(!S.autos||!('autos'in roh))S.autos=roh.sterne&&!('autos'in roh)?[...Array(12).keys()].filter(i=>i<=roh.sterne/12):[0];
@@ -73,11 +73,11 @@ const AUTOS=[['Kleiner Flitzer','klein','#d8352a'],['Limousine','limo','#2267c4'
 const STERN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.600 7 .8-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.8z" fill="#ffc72e" stroke="#a87700" stroke-width="1.500" stroke-linejoin="round"/></svg>';
 /* ---------- Autos kaufen und tunen: verdiente Sterne (S.sterne) minus ausgegebene (S.weg) ---------- */
 const guth=()=>S.sterne+(S.extra||0)-(S.weg||0),stn=n=>`${n} ${n==1?'Stern':'Sterne'}`;
-/* ---------- Je Spiel und Tag höchstens TAGMAX Aufgaben mit Sternen, damit abgewechselt wird; wie viele, sagt wert() des Fachs ---------- */
-const TAGMAX=16,tagD=()=>{const d=new Date;return`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`};
-const heute=k=>S.tag&&S.tag.d==tagD()?S.tag.n[k]||0:0,rest=k=>Math.max(0,TAGMAX-heute(k));
+/* ---------- Je Spiel und Tag höchstens RTAGE Runden mit Sternen, damit abgewechselt wird; Eltern ändern das je Spiel für heute (S.runden = {d, n:{spiel:runden}}). Wie viele Sterne, sagt wert() des Fachs ---------- */
+const RTAGE=2,RMAX=9,tagD=()=>{const d=new Date;return`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`};
+const heute=k=>S.tag&&S.tag.d==tagD()?S.tag.n[k]||0:0,rundenH=k=>(S.runden?.d==tagD()?S.runden.n[k]:null)??RTAGE,rest=k=>Math.max(0,rundenH(k)*RUNDE-heute(k));
 function stern(k){if(!rest(k))return 0;if(!S.tag||S.tag.d!=tagD())S.tag={d:tagD(),n:{}};S.tag.n[k]=heute(k)+1;const w=FACH[fach].wert(k);S.sterne+=w;return w}
-const restT=k=>`<span class="ht ${rest(k)?'':'voll'}">${rest(k)?`Noch ${rest(k)}-mal ${stn(FACH[fach].wert(k))}`:'Heute alle Sterne geholt'}</span>`;
+const restT=k=>`<span class="ht ${rest(k)?'':'voll'}">${rest(k)?`Noch ${rest(k)}-mal ${stn(FACH[fach].wert(k))}`:rundenH(k)?'Heute alle Sterne geholt':'Heute ohne Sterne'}</span>`;
 const anderes=k=>spieleVon(fach).filter(x=>x!=k&&rest(x)).sort((a,b)=>FACH[fach].wert(b)-FACH[fach].wert(a)||rest(b)-rest(a))[0];
 /* ---------- Extras: Kennzeichen, Klänge, Strecken (S.hat = gekaufte Extras) ---------- */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -134,7 +134,7 @@ function geschafft(t,kat){FACH[fach].weg?.();A.fertig=true;document.onkeydown=nu
  $('#un').innerHTML='<button class="haupt" id="w">Weiter</button>';$('#w').onclick=naechste;$('#w').focus({preventScroll:true})}
 function ende(){const f=fach,F=FACH[f],plus=bonusDa(f)&&R.ri>=Math.min(5,R.anz);if(plus){S.bonus[f]=tagD();S.extra=(S.extra||0)+BONUS}const g=guth(),{ri,k,thema,anz,neu:n}=R;weg();merk();tFest();const voll=!rest(k),an=voll&&anderes(k),nm=x=>F.spiele()[x][0];
 app.innerHTML=`<div class="ende"><p class="gr">${n||!voll?stn(n):`${ri} richtig`}</p><p style="font-size:21px;margin-top:10px">${ri==anz?'Alles richtig, spitze!':ri>=anz*.6?'Das war eine starke Runde!':'Gut geübt! Beim nächsten Mal geht es schon leichter.'}</p>${autoS(S.auto,false,'a')}${kzH(meinKz())}
-${plus?`<p style="font-weight:700;font-size:20px;margin-bottom:6px">Tagesbonus: ${BONUS} Extra-Sterne!</p>`:''}<p>Du hast jetzt ${stn(g)} zum Ausgeben.</p>${voll?`<p style="margin-top:10px;font-weight:700">${an?`Bei „${nm(k)}“ hast du heute alle Sterne geholt. Woanders gibt es noch welche!`:`In ${F.titel} hast du heute alle Sterne geholt. Morgen gibt es neue!`}</p>`:''}
+${plus?`<p style="font-weight:700;font-size:20px;margin-bottom:6px">Tagesbonus: ${BONUS} Extra-Sterne!</p>`:''}<p>Du hast jetzt ${stn(g)} zum Ausgeben.</p>${voll?`<p style="margin-top:10px;font-weight:700">${an?`${rundenH(k)?`Bei „${nm(k)}“ hast du heute alle Sterne geholt.`:`„${nm(k)}“ gibt heute keine Sterne.`} Woanders gibt es noch welche!`:`In ${F.titel} hast du heute alle Sterne geholt. Morgen gibt es neue!`}</p>`:''}
 <div class="reihe">${an?`<button class="haupt" id="an">Weiter: ${nm(an)}</button><button class="klein" id="n" style="min-height:60px">Ohne Sterne üben</button>`:`<button class="haupt" id="n">${voll?'Ohne Sterne üben':'Noch eine Runde'}</button>`}<button class="klein" id="ga" style="min-height:60px;font-size:20px">Garage</button><button class="klein" id="h" style="min-height:60px;font-size:20px">Andere Aufgaben</button></div></div>`;
 if(an)$('#an').onclick=()=>oeffne(an);$('#n').onclick=()=>los(k,thema);$('#h').onclick=()=>fachseite(f);$('#ga').onclick=garage}
 const oeffne=k=>FACH[fach].oeffne?FACH[fach].oeffne(k):los(k);
@@ -295,18 +295,24 @@ const elternZu=()=>{if(($('#sz')||$('#pf'))&&Date.now()-aktiv>120000)start()};se
 function eltern(hin){if(S.pin)return pinFrage(hin);const a=zuf(11,19),c=zuf(11,99),plus=zuf(0,1),z=a*a+(plus?c:-c);
  weg();setFach('');laufzeit();app.innerHTML=`<div class="zeile"><button class="klein" id="z" aria-label="Zurück">←</button><h1>Nur für Eltern</h1></div><form class="kasten" id="gf" style="text-align:center"><p>${hin?'Hier stellt ein Erwachsener deine Wörter ein. ':''}Bitte ausrechnen:</p><p class="rechnung" style="margin-top:12px">${a}² ${plus?'+':'−'} ${c}</p><input id="gi" class="gi" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Ergebnis"><button class="haupt" style="margin-top:14px">Öffnen</button><p id="gm" role="status" style="min-height:28px;margin-top:12px;font-weight:600"></p></form>`;
  $('#z').onclick=start;$('#gf').onsubmit=e=>{e.preventDefault();const v=zahl($('#gi').value);if(!v)return;if(v===z||pruefz($('#gi').value.trim())==CODE)return pinErst(hin);tAch();eltern(hin);$('#gm').textContent='Das stimmt nicht. Hier ist eine neue Aufgabe.'};scrollTo(0,0)}
+// Eltern: wie viele Runden heute Sterne geben, je Spiel
+function sternR(){const e=$('#sr');if(!e)return;const mit=(k,d)=>`<button class="klein" data-r${d<0?'m':'p'}="${k}" aria-label="${d<0?'Eine Runde weniger':'Eine Runde mehr'}" ${rundenH(k)==(d<0?0:RMAX)?'disabled':''}>${d<0?'−':'+'}</button>`;
+ e.innerHTML=faecher().map(f=>`<p style="font-weight:700;margin:12px 0 2px">${FACH[f].titel}</p>`+spieleVon(f).map(k=>`<div class="srz"><span>${FACH[f].spiele()[k][0]}<small>${heute(k)?`${heute(k)} ${heute(k)==1?'Aufgabe':'Aufgaben'} mit Sternen geschafft`:'heute noch keine Sterne'}</small></span>${mit(k,-1)}<b aria-live="polite">${rundenH(k)}</b>${mit(k,1)}</div>`).join('')).join('');
+ const setz=(k,d)=>{if(S.runden?.d!=tagD())S.runden={d:tagD(),n:{}};S.runden.n[k]=Math.min(RMAX,Math.max(0,rundenH(k)+d));merk();sternR();const b=e.querySelector(`[data-r${d<0?'m':'p'}="${k}"]`);b.focus({preventScroll:true})};
+ e.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>setz(b.dataset.rm,-1));e.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>setz(b.dataset.rp,1))}
 function elternB(){const T=Object.values(FACH),st=T.flatMap(f=>f.stand().map(([t,z])=>[`${f.titel}${t?', '+t:''}`,z.filter(([k])=>S.stat[k])])).filter(x=>x[1].length);
 app.innerHTML=kopf('Für Eltern')+`<h2>Spielzeit</h2><div class="kasten" style="margin:0" id="sz"></div>
 <h2>Autorennen</h2><div class="kasten" style="margin:0" id="rz"></div>
+<h2>Runden mit Sternen</h2><p class="leise" style="margin-bottom:8px">So viele Runden geben heute in jeder Übung Sterne, eine Runde hat ${RUNDE} Aufgaben. Morgen gelten wieder ${RTAGE}. Geübt werden kann immer weiter.</p><div class="kasten" style="margin:0" id="sr"></div>
 <h2>Fächer</h2><p class="leise" style="margin-bottom:8px">Nur eingeschaltete Fächer sind auf der Startseite zu sehen. Die Spielzeit von ${GESAMT} Minuten teilt sich gleichmäßig auf sie auf. Beim Ausschalten bleiben Sterne und Lernstand erhalten.</p><div class="kasten" style="margin:0" id="fw"></div>${T.map(f=>f.eltern?.()||'').join('')}
 <h2>Auf Anhieb richtig</h2><p class="leise" style="margin-bottom:8px">Jeweils die letzten 30 Aufgaben</p>${st.length?st.map(([t,z])=>`<p style="font-weight:700;margin:12px 0 6px">${t}</p><div class="kasten" style="margin:0">${z.map(([k,n])=>`<div class="bal"><span>${n}</span><span>${quote(k)}</span></div>`).join('')}</div>`).join(''):'<div class="kasten" style="margin:0">Noch keine Runde gespielt.</div>'}
 <h2>Sterne einlösen</h2><p class="leise" style="margin-bottom:8px">Für echte Belohnungen: Trag ein, was es dafür gab, und zieh die Sterne ab.</p><div class="kasten" style="margin:0" id="el"></div>
 <h2>Vorlesen testen</h2><div class="kasten" style="margin:0" id="vt"></div>
 <h2>Spielstand sichern</h2><p class="leise" style="margin-bottom:8px">Legt Sterne, Autos und Lernstand als kleine Datei ab, zum Beispiel über „In Dateien sichern“ in iCloud Drive. Damit lässt sich alles wiederherstellen, auch auf einem neuen Gerät.</p><div class="kasten" style="margin:0" id="si"></div>
 <h2>Eltern-Code und Protokoll</h2><div class="kasten" style="margin:0" id="pz"></div>
-<h2>So übt das Spiel</h2><div class="kasten leise" style="margin:0">${T.map(f=>`<p style="margin-bottom:10px"><b>${f.titel}:</b> ${f.hilfe}</p>`).join('')}<p>Je Spiel bringen am Tag höchstens ${TAGMAX} Aufgaben Sterne, damit abgewechselt wird. Es gibt keinen Zeitdruck und keine Minuspunkte. Der Spielstand liegt nur auf diesem Gerät und in deinen Sicherungen.</p><p style="margin-top:10px">Aufgenommene Stimmen: Thorsten-Voice (CC0) und „Cori“ aus LibriVox-Lesungen (gemeinfrei), erzeugt mit Piper.</p></div>
+<h2>So übt das Spiel</h2><div class="kasten leise" style="margin:0">${T.map(f=>`<p style="margin-bottom:10px"><b>${f.titel}:</b> ${f.hilfe}</p>`).join('')}<p>Je Spiel bringen am Tag ${RTAGE} Runden Sterne, damit abgewechselt wird. Unter „Runden mit Sternen“ lässt sich das für heute ändern. Es gibt keinen Zeitdruck und keine Minuspunkte. Der Spielstand liegt nur auf diesem Gerät und in deinen Sicherungen.</p><p style="margin-top:10px">Aufgenommene Stimmen: Thorsten-Voice (CC0) und „Cori“ aus LibriVox-Lesungen (gemeinfrei), erzeugt mit Piper.</p></div>
 <div class="reihe" style="justify-content:flex-start"><button class="klein" id="r">Spielstand löschen</button></div><p class="leise" id="ve" style="margin-top:14px">Version ${VERSION}<span id="off"></span></p>`;offline();
-$('#z').onclick=start;for(const f of T)f.elternBind?.();listen({id:'fw',an:'fan',fest:Object.entries(FACH).map(([k,f])=>[k,f.titel,f.unter]),std:()=>1,mind:1,mindT:'Ein Fach muss an bleiben.',nach:spielzeit});einloesen();sicherung();spielzeit();rennplus();vorlesTest();zugang();versteckt();let s=false;$('#r').onclick=()=>{if(!s){s=true;$('#r').textContent='Wirklich alles löschen? Noch einmal tippen';return}{const{zeit,sich,pin,pinf,prot}=S;S=Object.assign(LEER(),{zeit,sich,pin,pinf,prot});protokoll('Spielstand gelöscht')}merk();strecke();elternB()};scrollTo(0,0)}
+$('#z').onclick=start;for(const f of T)f.elternBind?.();listen({id:'fw',an:'fan',fest:Object.entries(FACH).map(([k,f])=>[k,f.titel,f.unter]),std:()=>1,mind:1,mindT:'Ein Fach muss an bleiben.',nach(){spielzeit();sternR()}});sternR();einloesen();sicherung();spielzeit();rennplus();vorlesTest();zugang();versteckt();let s=false;$('#r').onclick=()=>{if(!s){s=true;$('#r').textContent='Wirklich alles löschen? Noch einmal tippen';return}{const{zeit,sich,pin,pinf,prot}=S;S=Object.assign(LEER(),{zeit,sich,pin,pinf,prot});protokoll('Spielstand gelöscht')}merk();strecke();elternB()};scrollTo(0,0)}
 
 /* ---------- Offline und Updates: neue Fassung wird im Hintergrund geholt, der Spielstand bleibt ---------- */
 const CACHE='zahlenstrasse-'+VERSION,SW=location.protocol.startsWith('http')&&navigator.serviceWorker;let neuDa=false,sofort=false;
