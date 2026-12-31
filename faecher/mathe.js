@@ -22,13 +22,13 @@ function mBlitz(da){const l=NALLE.filter(k=>!da.has(k));let z=Math.random()*l.re
  const vor=k[0]=='v',n=+k.slice(1),soll=vor?n-1:n+1,geg=vor?n+1:n-1,ok=x=>x>=0&&x<=20,rest=misch([n-2,n+2,n-3,n+3].filter(ok));
  return{art:'nb',k,n,vor,soll,o:misch([soll,...(ok(geg)?[geg]:[]),...rest].slice(0,3))}}
 function nMerk(k,gut,ms,st=S.nbl,grenze=NSCHNELL){if(ms>60000)return;const x=st[k]||{f:0,d:''};if(!gut)x.f=0;else if(ms>=grenze)x.f=Math.max(0,x.f-1);else if(x.d!=tagD()){x.f=Math.min(3,x.f+1);x.d=tagD()}st[k]=x}
-/* Blitz-Abstand: wie weit von a bis b, Abstand 2 bis 10. S.nab['2-8'] wie S.nbl, dazu r = zuletzt schnell gelöste Richtung (1 = zurück); danach kommt die andere, so sitzt ein Paar erst in beiden. Drei Gruppen: bis 10, 10 bis 20, über die 10; die nächste kommt dazu, wenn die Hälfte der vorigen sitzt */
-const ASCHNELL=4000,AGR=[[],[],[]];for(let a=1;a<=18;a++)for(let b=a+2;b<=Math.min(20,a+10);b++)AGR[b<=10?0:a>=10?1:2].push(a+'-'+b);
+/* Blitz-Abstand: wie weit von a bis b, Abstand 2 bis 9, Antworten immer 1 bis 9 der Reihe nach. S.nab['2-8'] wie S.nbl, dazu r = zuletzt schnell gelöste Richtung (1 = zurück); danach kommt die andere, so sitzt ein Paar erst in beiden. Drei Gruppen: bis 10, 10 bis 20, über die 10; die nächste kommt dazu, wenn die Hälfte der vorigen sitzt */
+const ASCHNELL=4000,AGR=[[],[],[]];for(let a=1;a<=18;a++)for(let b=a+2;b<=Math.min(20,a+9);b++)AGR[b<=10?0:a>=10?1:2].push(a+'-'+b);
 const aSitzt=l=>l.filter(k=>S.nab[k]?.f>=NSITZT).length,aDran=()=>AGR.filter((_,i)=>AGR.slice(0,i).every(l=>aSitzt(l)>=l.length/2)).flat();
 // Zwischenhalt für die Erklärung: über 5, 10 oder 15
 const aHalt=(a,b)=>a<10&&b>10?10:a<5&&b>5?5:a<15&&b>15&&a>=10?15:0;
 function mAbstand(da){const l=aDran().filter(k=>!da.has(k));let z=Math.random()*l.reduce((s,k)=>s+nGew(k,S.nab),0);const k=l.find(x=>(z-=nGew(x,S.nab))<0)||l[0];da.add(k);
- const[a,b]=k.split('-').map(Number),soll=b-a,x=S.nab[k],rueck=x?.f?!x.r:Math.random()<.5;return{art:'ab',k,a,b,rueck,soll,o:misch([soll,...misch([soll-1,soll+1,aus([soll-2,soll+2])].filter(x=>x>0)).slice(0,2)])}}
+ const[a,b]=k.split('-').map(Number),soll=b-a,x=S.nab[k],rueck=x?.f?!x.r:Math.random()<.5;return{art:'ab',k,a,b,rueck,soll,o:[1,2,3,4,5,6,7,8,9]}}
 const kenn=a=>[a.art,a.n,a.a,a.b,a.lo].join();
 
 const bild={
@@ -85,7 +85,7 @@ const bogen=(a,b,t)=>{$('#bo').innerHTML+=`<path d="M${xv(a)} 74Q${(xv(a)+xv(b))
 /* 1c Blitz-Abstand: ein Strich je Zahl ist von Anfang an zu sehen (Vorgabe), nach der Antwort dazu der Weg über 5, 10 oder 15 */
 function zAbstand(){const{a,b,soll,rueck}=A,von=rueck?b:a,bis=rueck?a:b;lo=b<=10?0:a>=10?10:0;hi=b<=10?10:20;const sch=v=>`<rect x="${xv(v)-15}" y="133" width="30" height="22" rx="6" fill="#1450a3"/><text x="${xv(v)}" y="150" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">${v}</text>`;
 $('#fr').textContent=`Wie weit ist es von der ${von} ${rueck?'zurück ':''}bis zur ${bis}?`;$('#bu').innerHTML=strasse(strahl(1,v=>v==a||v==b)+sch(a)+sch(b)+'<g id="ma"></g>');if(rueck)$('#ri').setAttribute('transform','translate(27 78) scale(-.675 .675)');$('#au').style.transition='none';hin(von);
-$('#un').innerHTML=`<div class="tasten nwahl">${A.o.map(x=>`<button data-z="${x}">${x}</button>`).join('')}</div>`;const t0=performance.now();
+$('#un').innerHTML=`<div class="tasten">${A.o.map(x=>`<button data-z="${x}">${x}</button>`).join('')}</div>`;const t0=performance.now();
 app.querySelectorAll('[data-z]').forEach(k=>k.onclick=()=>{if(A.fertig)return;const ms=performance.now()-t0,gut=+k.dataset.z==soll,flott=gut&&ms<ASCHNELL;if(!A.wdh){nMerk(A.k,gut,ms,S.nab,ASCHNELL);if(flott)S.nab[A.k].r=rueck?1:0}if(!gut){A.fehl++;tAch()}
  const h=aHalt(a,b);if(h){bogen(a,h,h-a);bogen(h,b,b-h);$('#ma').innerHTML=sch(h).replace('#1450a3','#4b5b6e')}else bogen(a,b,soll);
  $('#au').style.transition=`transform ${flott?.6:1.8}s`;hin(bis);
