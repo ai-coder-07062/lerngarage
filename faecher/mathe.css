@@ -1,0 +1,6 @@
+.haus.still{opacity:.4}.haus.still .nr{visibility:hidden}
+.nauto{position:absolute;left:6px;bottom:-22px;width:74px;z-index:1;transition:transform 1.8s cubic-bezier(.4,0,.3,1)}.nauto svg{width:100%!important;height:auto!important;margin:0!important}
+.nwahl button{min-height:84px;font-size:36px}
+.ntafel{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px;margin-bottom:14px}.ntafel span{border:2px solid var(--rand);border-radius:10px;min-height:46px;display:grid;place-items:center;align-content:center;font-weight:800;line-height:1.1}.ntafel i{font-style:normal;font-size:14px;line-height:1;min-height:14px}
+.ntafel .n1{background:var(--achf);border-color:#e0a77f}.ntafel .n2{background:var(--gutf);border-color:var(--gut);color:#0f5429}
+@media(max-height:690px) and (max-width:759px){.nwahl button{min-height:70px}}
