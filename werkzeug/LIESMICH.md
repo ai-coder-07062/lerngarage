@@ -5,7 +5,7 @@
 | kern/garage.js | Autos zeichnen, Konfigurator: neues Teil = Zeile in TEILE, Zeichnung in autoG oder radG | alles zu Autos und Teilen |
 | kern/kern.js, kern.css | Speicher, Sterne, Extras (Klänge, Strecken), Rennen, Spielzeit, Elternbereich, Rundenablauf, Zahlentasten, Updates | alles, was für jedes Fach gilt |
 | kern/duell.js | Zu zweit (Tipp-Rennen, Aufgaben-Duell mit STUFE und dAufgabe, Wörter in DDIK und DSCHWER, Eltern-Duell mit elternDuell und DPREIS), Renncode (Aufbau nie ändern) | Duelle |
-| faecher/mathe.js, mathe.css | Zahlenstraße, Spiele in alle() (einzeln abschaltbar über `S.man`), Blitz-Nachbarn mit Lernstand `S.nbl`, Blitz-Abstand mit `S.nab` | nur Mathe |
+| faecher/mathe.js, mathe.css | Zahlenstraße, Spiele in alle(), Blitz-Nachbarn mit Lernstand `S.nbl`, Blitz-Abstand mit `S.nab` | nur Mathe |
 | faecher/deutsch.js, deutsch.css | Wortwerkstatt, Wortlisten in TH, MEHR und SAETZE, Schullisten in LW, Diktatsätze in DIKTAT, Wortgrenzen in KLEBT | nur Deutsch |
 | faecher/englisch.js, englisch.css | Wörterfahrt, Themen und Wörter in TH | nur Englisch |
 | ton/ | Aufnahmen für Geräte ohne Sprachausgabe (iOS 15 vom Home-Bildschirm), nie von Hand ändern | |
@@ -25,7 +25,7 @@ Die Aufnahmen in ton/ sind fertig und werden dabei nie neu erzeugt. `toene.py` n
 - Das Repository ist öffentlich: keine persönlichen Daten, keine Codes
 
 ## Neues Fach
-Datei `faecher/<name>.js`, Inhalt in einem Block `{ … }`, am Ende `fachNeu('<name>',{…})`, wahlweise `faecher/<name>.css` mit Farben unter `[data-fach=<name>]`. version.py bindet beides ein. Im Elternbereich erscheint es von selbst unter „Fächer“ und ist zuerst eingeschaltet (`S.fan`).
+Datei `faecher/<name>.js`, Inhalt in einem Block `{ … }`, am Ende `fachNeu('<name>',{…})`, wahlweise `faecher/<name>.css` mit Farben unter `[data-fach=<name>]`. version.py bindet beides ein. Im Elternbereich erscheint es von selbst unter „Fächer“ und ist zuerst eingeschaltet (`S.fan`), seine Spiele lassen sich dort einzeln ausschalten (`S.man`, macht der Kern).
 
 | Feld | Pflicht | Bedeutung |
 |---|---|---|

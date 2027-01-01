@@ -128,19 +128,18 @@ $('#pa').onclick=()=>{const ab=Math.abs(pos-A.n),mi=lo+w/2;const flagge=()=>{$('
  $('#mi').innerHTML=marke(mi,11)+label(mi);falsch(`Die ${A.n} liegt weiter ${pos>A.n?'links':'rechts'}. Die Mitte ist die ${mi}. Das hilft dir!`)}}
 
 const WERT={20:1,100:2,1000:3},MACH={nachbar:mNachbar,zehner:mZehner,strich:mStrich},ZEIGE={nachbar:zNachbar,nblitz:zBlitz,nabst:zAbstand,zehner:zZehner,strich:zStrich};
-// Alle Spiele; Eltern schalten sie einzeln aus (S.man, fehlender Eintrag = an)
+// Alle Spiele; an und aus regelt der Kern (S.man)
 const alle=()=>({nachbar:['Wer wohnt nebenan?','Finde die Nachbarn der Zahl.',bild.nachbar()],nblitz:['Blitz-Nachbarn','Was kommt davor, was danach? Zahlen bis 20.',bild.nblitz()],nabst:['Blitz-Abstand','Wie weit ist es, vor und zurück? Bis 20.',bild.nabst()],zehner:[S.bereich==1000?'Über Zehner und Hunderter':'Über den Zehner','Fahr erst zum Zehner, dann den Rest.',bild.zehner()],strich:['Wo parkt das Auto?','Schätze, wo die Zahl auf der Straße liegt.',bild.strich()]});
 function fertig(t,kat){geschafft(t,kat+S.bereich)}
-fachNeu('mathe',{titel:'Mathe',name:'Zahlenstraße',unter:'Nachbarzahlen und Zehnerübergang',leer:{bereich:100,hilfe:{},man:{},nbl:{},nab:{}},
+fachNeu('mathe',{titel:'Mathe',name:'Zahlenstraße',unter:'Nachbarzahlen und Zehnerübergang',leer:{bereich:100,hilfe:{},nbl:{},nab:{}},
 symbol:'<svg viewBox="0 0 180 180" aria-hidden="true"><path d="M0 0H180V180H0Z" fill="#bfe3f7"/><path d="M0 104Q60 78 110 98T180 90V180H0Z" fill="#6fb65a"/><path d="M0 118H180V164H0Z" fill="#3b434f"/><rect x="50" y="16" width="80" height="48" rx="12" fill="#1450a3" stroke="#fff" stroke-width="5"/><text x="90" y="53" font-size="37" font-weight="800" fill="#fff" text-anchor="middle">10</text><g transform="translate(20 72) scale(1.75)"><path d="M8 30V20Q9 15 16 14L24 5Q26 3 30 3H48Q52 3 55 6L62 15 70 17Q74 18 74 23V30Z" fill="#d8352a"/><path d="M25 14L30 7H39V14ZM42 14V7H48L55 14Z" fill="#d9f1ff"/><circle cx="20" cy="31" r="7" fill="#20262e"/><circle cx="60" cy="31" r="7" fill="#20262e"/><circle cx="20" cy="31" r="3" fill="#cfd8e0"/><circle cx="60" cy="31" r="3" fill="#cfd8e0"/></g></svg>',
 szene,wert:k=>['strich','nblitz','nabst'].includes(k)?1:WERT[S.bereich],
 wahl:()=>`<div class="wahl" role="group" aria-label="Zahlen bis">${[20,100,1000].map(b=>`<button data-b="${b}" aria-pressed="${b==S.bereich}" aria-label="bis ${b}, ${stn(WERT[b])} je Aufgabe">bis ${b}<span class="ws">${STERN.repeat(WERT[b])}</span></button>`).join('')}</div>`,
 wahlBind(){app.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{S.bereich=+b.dataset.b;merk();fachseite('mathe')})},
-spiele:()=>Object.fromEntries(Object.entries(alle()).filter(([k])=>S.man[k]??1)),
+spiele:alle,
 aufgaben(k){const l=[],da=new Set;if(k=='nblitz'||k=='nabst')return[...Array(RUNDE)].map(()=>(k=='nabst'?mAbstand:mBlitz)(da));while(l.length<RUNDE){const a=MACH[k]();if(da.has(kenn(a)))continue;da.add(kenn(a));l.push(a)}return l},
 zeige:()=>ZEIGE[R.k](),
 stand:()=>[20,100,1000].map(b=>[`Zahlen bis ${b}`,[['nachbar','Nachbarzahlen'],...(b==20?[['nblitz','Blitz-Nachbarn'],['nabst','Blitz-Abstand']]:[]),['nzehner','Nachbarzehner und -hunderter'],['plus','Plus über den Zehner'],['minus','Minus über den Zehner'],['strich','Zahlen auf der Straße schätzen']].map(([k,n])=>[k+b,n])]),
-eltern:()=>`<h2>Mathe: Spiele</h2><p class="leise" style="margin-bottom:8px">Ausgeschaltete Spiele sind in Mathe nicht zu sehen. Sterne und Lernstand bleiben erhalten.</p><div class="kasten" style="margin:0" id="mm"></div><h2>Mathe: Nachbarzahlen bis 20</h2>${nTafel()}<h2>Mathe: Abstände bis 20</h2>${aTafel()}`,
-elternBind(){listen({id:'mm',an:'man',fest:Object.entries(alle()).map(([k,x])=>[k,x[0],x[1]]),std:()=>1,mind:1,mindT:'Ein Spiel muss an bleiben.',nach:sternR})},
+eltern:()=>`<h2>Mathe: Nachbarzahlen bis 20</h2>${nTafel()}<h2>Mathe: Abstände bis 20</h2>${aTafel()}`,
 hilfe:'Blitz-Nachbarn und Blitz-Abstand üben immer die Zahlen bis 20 und messen still, wie schnell die Antwort kommt. Zahlen, die noch nicht sitzen, kommen öfter dran. Der Zehnerübergang läuft zuerst in drei Schritten: bis zum Zehner, Rest bestimmen, weiterfahren. Nach drei fehlerfreien Aufgaben fragt das Spiel direkt nach dem Ergebnis, nach einem Fehler wieder in Schritten. Je richtiger Aufgabe gibt es bis 20 einen Stern, bis 100 zwei und bis 1000 drei, beim Parken auf der Straße und bei den Blitz-Spielen immer einen.',
 pruef:{AGR,aDran,aHalt,mBlitz,nMerk,nStand,NALLE,mNachbar,mZehner,mStrich}})}
